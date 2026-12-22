@@ -1,0 +1,17 @@
+# Runs only the backend. n8n and the tunnel are managed separately on the server.
+# Secrets come from an env file that lives outside git (see .env.example).
+services:
+  backend:
+    image: ${BACKEND_IMAGE:-orderflow-backend:latest}
+    build: .
+    restart: unless-stopped
+    env_file: ${BACKEND_ENV_FILE:-.env}
+    # Bound to localhost; the Cloudflare tunnel / reverse proxy points here.
+    ports: ["127.0.0.1:8080:8080"]
+    mem_limit: 192m
+    cpus: 0.5
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

@@ -1,0 +1,80 @@
+{
+  "name": "ORDER-FLOW echo (example)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "orderflow-inbound",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "n1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "orderflow-inbound"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verify the backend's HMAC signature, then build the reply.\n// Needs on the n8n container: N8N_BLOCK_ENV_ACCESS_IN_NODE=false, NODE_FUNCTION_ALLOW_BUILTIN=crypto,\n// and ORDERFLOW_HMAC_SECRET set to the backend's N8N_HMAC_SECRET.\nconst crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers;\nconst ts = headers['x-orderflow-timestamp'];\nconst sig = headers['x-orderflow-signature'] || '';\n// Sign the exact bytes the backend sent (rawBody keeps them as binary 'data').\nconst raw = item.binary && item.binary.data\n  ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n  : JSON.stringify(item.json.body);\nconst expected = 'sha256=' + crypto.createHmac('sha256', $env.ORDERFLOW_HMAC_SECRET)\n  .update(ts + '.' + raw).digest('hex');\nconst ok = sig.length === expected.length &&\n  crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));\nconst fresh = Math.abs(Date.now() / 1000 - Number(ts)) < 300;\nif (!ok || !fresh) {\n  throw new Error('invalid signature');\n}\nconst m = item.json.body.message;\nconst who = (m.sender && (m.sender.name || m.sender.username)) || 'there';\nconst text = m.kind === 'text' ? m.text : '(' + m.kind + ' message received)';\nreturn [{ json: { reply: { text: 'Hi ' + who + ', you said: ' + text } } }];"
+      },
+      "id": "n2",
+      "name": "Verify and echo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "n3",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify and echo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify and echo": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

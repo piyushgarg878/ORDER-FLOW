@@ -1,4 +1,4 @@
-# ec2-power: Lambda to start/stop the ORDER-FLOW server
+# ec2-power: Lambda to start/stop the Order Flow server
 
 One Lambda, one job: start, stop or check a single EC2 instance. Nothing else.
 

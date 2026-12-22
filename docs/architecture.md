@@ -1,4 +1,4 @@
-# ORDER-FLOW: Architecture
+# Order Flow: Architecture
 
 Status: draft v0.1 · Part of the [product plan](product-plan.md)
 

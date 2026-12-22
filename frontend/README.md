@@ -1,4 +1,4 @@
-# ORDER-FLOW frontend
+# Order Flow frontend
 
 Next.js (App Router) + TypeScript + Tailwind. Screens: login, bots dashboard, create bot (type chooser), bot page with the Telegram link flow. Design: `docs/platform-architecture.md` and ADRs 018-026 (PR #4).
 
@@ -24,3 +24,7 @@ Copy `.env.example` to `.env.local`, set `NEXT_PUBLIC_API_MODE=http` and `BACKEN
 ## Layout
 
 `src/app` pages · `src/components` shared UI · `src/lib/api` client interface, mock and http implementations.
+
+## Design
+
+Ink green and saffron on warm paper, English and Hindi, light and dark. Tokens are CSS variables in `src/app/globals.css`; copy is in `src/lib/i18n.ts`; language and theme toggles live in `src/components/Prefs.tsx`. Decisions: `docs/decisions/0001-product-name-order-flow.md` and `0002-frontend-design-system.md`.

@@ -1,12 +1,12 @@
-# 008. Owner onboarding with invite codes and a user-id allowlist
+# 008. Seller onboarding: self-service in the setup bot, invite codes as a gate
 Status: Proposed · Date: 2026-12-22
 ## Context
-Only the shop owner (and chosen helpers) may change shop data. Anyone can message a public bot.
+The product is for any seller, not only shops we know: "a user creates a bot, we do the rest in the backend". Only that seller (and helpers they add) may change their data. Anyone can message a public bot.
 ## Options
-1. Open registration by username.
-2. Operator creates a single-use invite code; owner opens `t.me/<setup bot>?start=<code>`, the code binds their Telegram user id to the shop as owner.
-3. Phone number verification.
+1. Operator creates every account by hand.
+2. Open self-service signup in the setup bot.
+3. Self-service signup behind a switch: `signup_mode` = `invite_only` (single-use codes) or `open`. Telegram user id of the signer becomes the account `owner`.
 ## Decision
-Option 2. Codes are random, single use, expire in 48 hours, stored hashed. Membership roles: `owner`, `helper`. Owners add helpers by forwarding a new invite. Messages from non-members get a polite fixed reply and are logged.
+Option 3. Start in `invite_only` for the pilot (codes random, single use, expire in 48 hours, stored hashed), flip to `open` later with per-user rate limits and a cap on free accounts. Roles: `owner`, `helper`. Owners add helpers with an invite link. Messages from non-members of an account get a fixed reply and are logged.
 ## Reason and trade-offs
-Simple, free, no personal data collected. Cost: the operator generates the first code by hand until a self-service signup exists (a later phase).
+Self-service is the product goal, but an open door on day one risks abuse and runs into the free database limits (ADR 015). The switch gives control without a code change. Cost: the operator hands out the first codes by hand.

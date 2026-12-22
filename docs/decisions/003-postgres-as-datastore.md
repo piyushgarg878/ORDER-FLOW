@@ -1,7 +1,9 @@
 # 003. Postgres as the datastore
-Status: Proposed · Date: 2026-12-22
+Status: Superseded by [015](015-hosted-postgres-neon-free-tier.md) · Date: 2026-12-22
+
+> Piyush chose a free hosted Postgres instead of running it on the EC2 box. The choice of Postgres as the engine stands; where it runs changed. Kept below as written.
 ## Context
-Needs: multi-shop data, concurrent writes from n8n executions, JSON documents, history, backups. Server: EC2 with 2 GB RAM, n8n already running there.
+Needs: multi-seller data, concurrent writes from n8n executions, JSON documents, history, backups. Server: EC2 with 2 GB RAM, n8n already running there.
 ## Options
 1. SQLite file. Lightest. But n8n has no first-class node for an app SQLite file, so access goes through custom code, and concurrent writers need care.
 2. Google Sheets as the database. Familiar for owners, but slow, rate limited, no transactions, weak for history and tenancy.

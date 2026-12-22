@@ -1,4 +1,4 @@
-# ORDER-FLOW: Cost Model and Risks
+# Order Flow: Cost Model and Risks
 
 Status: draft v0.1 · Part of the [product plan](product-plan.md)
 

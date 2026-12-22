@@ -3,40 +3,84 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Icon, Logo } from "@/components/Icons";
+import { PrefToggles } from "@/components/PrefToggles";
+import { usePrefs } from "@/components/Prefs";
 import { api } from "@/lib/api/client";
 import type { User } from "@/lib/api/types";
 
-// Session guard for every screen under (app): no session means /login.
+const SOON = [
+  { icon: "receipt", label: "orders" },
+  { icon: "db", label: "data" },
+] as const;
+
+// Session guard and app shell: ink sidebar on desktop, top bar on mobile.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const { t } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
     api.me().then((u) => (u ? setUser(u) : router.replace("/login")));
   }, [router]);
 
-  if (!user) return <p className="p-8 text-sm text-slate-500">Loading…</p>;
+  if (!user) return <p className="p-8 text-sm mu">{t("loading")}</p>;
+
+  async function logout() {
+    await api.logout();
+    router.replace("/login");
+  }
+  const initial = user.email.charAt(0).toUpperCase();
 
   return (
-    <>
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-          <Link href="/bots" className="font-semibold">ORDER-FLOW</Link>
-          <div className="flex items-center gap-4 text-sm">
-            <span className="text-slate-600">{user.email}</span>
-            <button
-              className="btn-secondary"
-              onClick={async () => {
-                await api.logout();
-                router.replace("/login");
-              }}
-            >
-              Log out
-            </button>
-          </div>
+    <div className="flex min-h-screen flex-col md:flex-row">
+      {/* Mobile top bar */}
+      <header className="ink oi flex items-center justify-between gap-3 px-4 py-3 md:hidden">
+        <Link href="/bots" className="flex items-center gap-2 font-bold" style={{ color: "var(--onink)" }}>
+          <Logo size={28} />
+          {t("brand")}
+        </Link>
+        <div className="flex items-center gap-2">
+          <PrefToggles onInk />
+          <button type="button" className="tg" onClick={logout} aria-label={t("logout")} style={{ background: "rgba(255,255,255,.08)", borderColor: "rgba(255,255,255,.22)", color: "var(--onink)" }}>
+            <Icon name="logout" size={20} />
+          </button>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-8">{children}</main>
-    </>
+
+      {/* Desktop sidebar */}
+      <aside className="ink oi hidden w-[248px] flex-none flex-col gap-7 px-4 py-6 md:flex">
+        <Link href="/bots" className="flex items-center gap-2.5 px-1.5 text-xl font-bold" style={{ color: "var(--onink)" }}>
+          <Logo />
+          {t("brand")}
+        </Link>
+        <nav aria-label="Main" className="flex flex-col gap-1">
+          <Link href="/bots" className="nav on" aria-current="page">
+            <Icon name="bot" />
+            <span>{t("bots")}</span>
+          </Link>
+          {SOON.map((s) => (
+            <span key={s.label} className="nav" aria-disabled="true">
+              <Icon name={s.icon} />
+              <span>{t(s.label)}</span>
+              <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "rgba(255,255,255,.12)", color: "var(--onink)" }}>{t("soon")}</span>
+            </span>
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col gap-3.5">
+          <PrefToggles onInk />
+          <div className="flex items-center gap-2.5 rounded-2xl p-3" style={{ background: "rgba(255,255,255,.07)" }}>
+            <span className="inline-flex h-[38px] w-[38px] flex-none items-center justify-center rounded-full font-bold" style={{ background: "var(--ac)", color: "var(--onac)" }}>{initial}</span>
+            <span className="min-w-0 truncate text-sm" title={user.email}>{user.email}</span>
+          </div>
+          <button type="button" className="nav bg-transparent" onClick={logout}>
+            <Icon name="logout" />
+            <span>{t("logout")}</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1 px-4 py-6 md:px-11 md:py-9">{children}</main>
+    </div>
   );
 }

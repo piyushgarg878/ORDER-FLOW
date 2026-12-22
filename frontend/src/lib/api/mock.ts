@@ -13,7 +13,7 @@ interface Store {
 const BOT_TYPES: BotType[] = [
   {
     key: "order_flow",
-    name: "Order-flow bot",
+    name: "Order Flow bot",
     description: "Takes customer orders (text or voice), checks stock, confirms, and alerts the owner.",
     channels: ["telegram"],
     status: "available",

@@ -1,10 +1,10 @@
-# ORDER-FLOW: Product Plan
+# Order Flow: Product Plan
 
 Status: draft v0.1 (2026-12-21) · Owner: Piyush · Companion docs: [architecture.md](architecture.md), [cost-and-risks.md](cost-and-risks.md)
 
 ## 1. One-line pitch
 
-ORDER-FLOW is an AI order assistant for small shops. Customers send a text or voice message to the shop's Telegram bot in English, Hindi or Hinglish. The bot understands the order, checks live stock, confirms with the customer, records the order and replies in the customer's language. Anything unclear or unhappy goes to the shop owner with a short summary. It runs on n8n with small, cheap models, so one shop can run it for a few dollars a month.
+Order Flow is an AI order assistant for small shops. Customers send a text or voice message to the shop's Telegram bot in English, Hindi or Hinglish. The bot understands the order, checks live stock, confirms with the customer, records the order and replies in the customer's language. Anything unclear or unhappy goes to the shop owner with a short summary. It runs on n8n with small, cheap models, so one shop can run it for a few dollars a month.
 
 ## 2. Problem
 

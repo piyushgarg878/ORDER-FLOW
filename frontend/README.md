@@ -1,0 +1,26 @@
+# ORDER-FLOW frontend
+
+Next.js (App Router) + TypeScript + Tailwind. Screens: login, bots dashboard, create bot (type chooser), bot page with the Telegram link flow. Design: `docs/platform-architecture.md` and ADRs 018-026 (PR #4).
+
+## Run
+
+```
+cd frontend
+npm install
+npm run dev        # http://localhost:3000, mock mode, no backend needed
+npm run build
+```
+
+Mock mode (default): any email plus a password of 8+ characters logs in; data lives in browser localStorage; the Telegram link simulates progress over about 12 seconds.
+
+## Switch to the real backend
+
+Copy `.env.example` to `.env.local`, set `NEXT_PUBLIC_API_MODE=http` and `BACKEND_URL`. The browser calls `/api/*`, which Next rewrites to the Rust backend (cookie sessions, ADR 020/024).
+
+## Contract the backend must provide
+
+`POST /auth/login`, `POST /auth/logout`, `GET /me` (401 if no session), `GET /bot-types`, `GET/POST /bots`, `GET /bots/{id}`, `POST /bots/{id}/telegram/link` (returns `deepLink`, `expiresAt`), `POST /bots/{id}/telegram/token`. Types: `src/lib/api/types.ts`.
+
+## Layout
+
+`src/app` pages · `src/components` shared UI · `src/lib/api` client interface, mock and http implementations.

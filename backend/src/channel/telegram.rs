@@ -35,16 +35,20 @@ impl TelegramAdapter {
             .await
             .map_err(|e| ChannelError::Upstream(e.without_url().to_string()))?;
         let status = resp.status();
-        let v: Value = resp
-            .json()
-            .await
-            .map_err(|e| ChannelError::Upstream(format!("bad response ({status}): {}", e.without_url())))?;
+        let v: Value = resp.json().await.map_err(|e| {
+            ChannelError::Upstream(format!("bad response ({status}): {}", e.without_url()))
+        })?;
         if v["ok"].as_bool() == Some(true) {
             Ok(v["result"].clone())
         } else {
-            let desc = v["description"].as_str().unwrap_or("unknown error").to_string();
+            let desc = v["description"]
+                .as_str()
+                .unwrap_or("unknown error")
+                .to_string();
             if status.as_u16() == 401 || status.as_u16() == 404 {
-                Err(ChannelError::Invalid(format!("Telegram rejected the token: {desc}")))
+                Err(ChannelError::Invalid(format!(
+                    "Telegram rejected the token: {desc}"
+                )))
             } else {
                 Err(ChannelError::Upstream(format!("{method}: {desc}")))
             }
@@ -59,7 +63,9 @@ pub fn looks_like_token(t: &str) -> bool {
             !id.is_empty()
                 && id.chars().all(|c| c.is_ascii_digit())
                 && secret.len() >= 20
-                && secret.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                && secret
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
         }
         None => false,
     }
@@ -145,7 +151,11 @@ impl ChannelAdapter for TelegramAdapter {
                 },
                 username: f.username,
             },
-            None => Sender { id: m.chat.id.to_string(), name: None, username: None },
+            None => Sender {
+                id: m.chat.id.to_string(),
+                name: None,
+                username: None,
+            },
         };
         Ok(Some(Message {
             channel: "telegram".into(),
@@ -168,17 +178,25 @@ impl ChannelAdapter for TelegramAdapter {
     ) -> Result<(), ChannelError> {
         // Telegram caps messages at 4096 chars; truncate on a char boundary.
         let text: String = reply.text.chars().take(4096).collect();
-        self.call(&creds.token, "sendMessage", json!({ "chat_id": conversation_id, "text": text }))
-            .await
-            .map(|_| ())
+        self.call(
+            &creds.token,
+            "sendMessage",
+            json!({ "chat_id": conversation_id, "text": text }),
+        )
+        .await
+        .map(|_| ())
     }
 
     async fn identify(&self, creds: &Credentials) -> Result<LinkedChannel, ChannelError> {
         if !looks_like_token(&creds.token) {
-            return Err(ChannelError::Invalid("That does not look like a BotFather token".into()));
+            return Err(ChannelError::Invalid(
+                "That does not look like a BotFather token".into(),
+            ));
         }
         let me = self.call(&creds.token, "getMe", json!({})).await?;
-        let id = me["id"].as_i64().ok_or_else(|| ChannelError::Upstream("getMe returned no id".into()))?;
+        let id = me["id"]
+            .as_i64()
+            .ok_or_else(|| ChannelError::Upstream("getMe returned no id".into()))?;
         Ok(LinkedChannel {
             external_id: id.to_string(),
             display_name: me["username"].as_str().map(str::to_string),
@@ -206,7 +224,9 @@ impl ChannelAdapter for TelegramAdapter {
     }
 
     async fn unlink(&self, creds: &Credentials) -> Result<(), ChannelError> {
-        self.call(&creds.token, "deleteWebhook", json!({})).await.map(|_| ())
+        self.call(&creds.token, "deleteWebhook", json!({}))
+            .await
+            .map(|_| ())
     }
 }
 
@@ -245,7 +265,10 @@ mod tests {
 
     #[test]
     fn ignores_non_message_updates_and_bots() {
-        assert!(adapter().parse_inbound(br#"{"update_id":1,"edited_message":{}}"#).unwrap().is_none());
+        assert!(adapter()
+            .parse_inbound(br#"{"update_id":1,"edited_message":{}}"#)
+            .unwrap()
+            .is_none());
         let bot = br#"{"update_id":2,"message":{"message_id":1,"chat":{"id":1},"from":{"id":9,"is_bot":true},"text":"hi"}}"#;
         assert!(adapter().parse_inbound(bot).unwrap().is_none());
     }
@@ -257,7 +280,9 @@ mod tests {
 
     #[test]
     fn token_shape() {
-        assert!(looks_like_token("123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));
+        assert!(looks_like_token(
+            "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"
+        ));
         assert!(!looks_like_token("nope"));
         assert!(!looks_like_token("abc:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));
     }

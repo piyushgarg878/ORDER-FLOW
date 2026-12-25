@@ -37,10 +37,18 @@ pub fn router(state: AppState) -> Router {
 /// CSRF defence for cookie auth (ADR 020): state-changing browser requests must
 /// come from an allowed origin. Server-to-server calls (webhooks, n8n) carry no
 /// Origin header and are authenticated by their own secrets.
-async fn origin_check(State(st): State<AppState>, req: Request, next: Next) -> Result<Response, AppError> {
+async fn origin_check(
+    State(st): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Result<Response, AppError> {
     let unsafe_method = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     if unsafe_method && !st.cfg.allowed_origins.is_empty() {
-        if let Some(origin) = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+        if let Some(origin) = req
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+        {
             if !st.cfg.allowed_origins.iter().any(|o| o == origin) {
                 return Err(AppError::Forbidden("Origin not allowed".into()));
             }

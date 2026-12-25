@@ -5,7 +5,9 @@ use uuid::Uuid;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
         .init();
 
     let cfg = Config::from_env()?;
@@ -16,9 +18,13 @@ async fn main() -> anyhow::Result<()> {
     // never lands in shell history or the process list. Signup is invite-only (ADR 020).
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("create-account") {
-        let email = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: create-account <email> (password on stdin)"))?;
+        let email = args
+            .get(2)
+            .ok_or_else(|| anyhow::anyhow!("usage: create-account <email> (password on stdin)"))?;
         let mut pw = String::new();
-        BufReader::new(tokio::io::stdin()).read_line(&mut pw).await?;
+        BufReader::new(tokio::io::stdin())
+            .read_line(&mut pw)
+            .await?;
         let pw = pw.trim_end_matches(['\n', '\r']);
         anyhow::ensure!(pw.len() >= 8, "password must be at least 8 characters");
         sqlx::query("INSERT INTO accounts (id, email, password_hash) VALUES ($1, $2, $3)")

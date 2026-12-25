@@ -21,14 +21,22 @@ const MAX_ATTEMPTS: i32 = 6;
 /// A claimed event is invisible to other workers for this long (crash recovery).
 const LEASE_SECS: i64 = 60;
 
-pub async fn load_credentials(st: &AppState, bot_id: Uuid, channel: &str) -> Result<Credentials, AppError> {
-    let row: Option<(Vec<u8>,)> = sqlx::query_as("SELECT token_enc FROM bot_channels WHERE bot_id = $1 AND channel = $2")
-        .bind(bot_id)
-        .bind(channel)
-        .fetch_optional(&st.db)
-        .await?;
-    let (blob,) = row.ok_or_else(|| AppError::NotFound("Bot is not linked to that channel".into()))?;
-    Ok(Credentials { token: st.vault.decrypt(&blob)? })
+pub async fn load_credentials(
+    st: &AppState,
+    bot_id: Uuid,
+    channel: &str,
+) -> Result<Credentials, AppError> {
+    let row: Option<(Vec<u8>,)> =
+        sqlx::query_as("SELECT token_enc FROM bot_channels WHERE bot_id = $1 AND channel = $2")
+            .bind(bot_id)
+            .bind(channel)
+            .fetch_optional(&st.db)
+            .await?;
+    let (blob,) =
+        row.ok_or_else(|| AppError::NotFound("Bot is not linked to that channel".into()))?;
+    Ok(Credentials {
+        token: st.vault.decrypt(&blob)?,
+    })
 }
 
 #[derive(sqlx::FromRow)]
@@ -112,7 +120,11 @@ async fn process(st: &AppState, ev: Claimed) {
 /// Returns `Ok(Some(msg))` when n8n succeeded but relaying its reply failed
 /// (not retried, to avoid re-running the workflow), `Ok(None)` on full success.
 async fn deliver(st: &AppState, ev: &Claimed) -> anyhow::Result<Option<String>> {
-    let url = st.cfg.n8n_webhook_url.as_deref().expect("checked by caller");
+    let url = st
+        .cfg
+        .n8n_webhook_url
+        .as_deref()
+        .expect("checked by caller");
     let (account_id, bot_type): (Uuid, String) =
         sqlx::query_as("SELECT account_id, bot_type FROM bots WHERE id = $1")
             .bind(ev.bot_id)
@@ -135,7 +147,10 @@ async fn deliver(st: &AppState, ev: &Claimed) -> anyhow::Result<Option<String>> 
         .post(url)
         .header("content-type", "application/json")
         .header(TIMESTAMP_HEADER, ts.to_string())
-        .header(SIGNATURE_HEADER, crypto::sign(&st.cfg.n8n_hmac_secret, ts, &body))
+        .header(
+            SIGNATURE_HEADER,
+            crypto::sign(&st.cfg.n8n_hmac_secret, ts, &body),
+        )
         .body(body)
         .timeout(Duration::from_secs(30))
         .send()
@@ -145,16 +160,27 @@ async fn deliver(st: &AppState, ev: &Claimed) -> anyhow::Result<Option<String>> 
 
     // An empty or non-JSON body means "no synchronous reply" (n8n may call /internal/send later).
     let text = resp.text().await.unwrap_or_default();
-    let reply = serde_json::from_str::<N8nReply>(&text).ok().and_then(|r| r.reply);
+    let reply = serde_json::from_str::<N8nReply>(&text)
+        .ok()
+        .and_then(|r| r.reply);
     let Some(reply) = reply.filter(|r| !r.text.trim().is_empty()) else {
         return Ok(None);
     };
 
     let relay = async {
-        let adapter = st.channels.get(&ev.channel).ok_or_else(|| anyhow::anyhow!("no adapter for {}", ev.channel))?;
-        let creds = load_credentials(st, ev.bot_id, &ev.channel).await.map_err(|e| anyhow::anyhow!("{e}"))?;
+        let adapter = st
+            .channels
+            .get(&ev.channel)
+            .ok_or_else(|| anyhow::anyhow!("no adapter for {}", ev.channel))?;
+        let creds = load_credentials(st, ev.bot_id, &ev.channel)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
         adapter
-            .send_reply(&creds, &ev.message.conversation_id, &OutboundReply { text: reply.text })
+            .send_reply(
+                &creds,
+                &ev.message.conversation_id,
+                &OutboundReply { text: reply.text },
+            )
             .await
             .map_err(|e| anyhow::anyhow!("{e}"))
     };

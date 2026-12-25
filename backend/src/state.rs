@@ -1,4 +1,8 @@
-use std::{collections::HashMap, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use sqlx::PgPool;
 use tokio::sync::Notify;
@@ -30,7 +34,9 @@ impl LoginLimiter {
     const WINDOW: Duration = Duration::from_secs(15 * 60);
 
     pub fn new() -> Self {
-        Self { inner: Mutex::new(HashMap::new()) }
+        Self {
+            inner: Mutex::new(HashMap::new()),
+        }
     }
     pub fn blocked(&self, key: &str) -> bool {
         let mut m = self.inner.lock().unwrap();

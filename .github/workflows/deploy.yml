@@ -13,7 +13,6 @@ on:
     inputs:
       environment: { type: string, required: true }
       sha: { type: string, required: true }
-    secrets: inherit
   workflow_dispatch:
     inputs:
       environment:

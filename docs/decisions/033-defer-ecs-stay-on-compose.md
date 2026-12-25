@@ -1,6 +1,6 @@
-# 0004: Stay on Docker Compose on EC2, defer ECS
+# 033. Stay on Docker Compose on EC2, defer ECS
 
-Status: accepted (2026-12-25)
+Status: Accepted · Date: 2026-12-25
 
 ## Context
 The app (Rust backend, Next.js frontend, n8n) runs on a single EC2 instance at `/opt/order-flow`. We need a deploy target for CI/CD now. Traffic is small, there is one shop-owner audience, and cost matters.

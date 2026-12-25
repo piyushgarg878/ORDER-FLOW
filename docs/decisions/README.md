@@ -45,3 +45,6 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [024](024-frontend-architecture.md) | Frontend: Next.js App Router, typed client with mock mode | Proposed |
 | [025](025-redis-deferred-postgres-queue.md) | Defer Redis; Postgres for sessions, limits, queue | Proposed |
 | [026](026-hosting-and-deployment-split.md) | Frontend on managed host, backend and n8n on EC2 | Proposed |
+| [032](032-github-actions-over-jenkins.md) | GitHub Actions for CI/CD, not Jenkins | Accepted |
+| [033](033-defer-ecs-stay-on-compose.md) | Stay on Docker Compose on EC2, defer ECS | Accepted |
+| [034](034-container-images-ghcr-sha-tags.md) | Backend image in GHCR, tagged by commit SHA | Accepted |

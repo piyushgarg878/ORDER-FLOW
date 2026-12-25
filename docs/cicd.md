@@ -1,10 +1,10 @@
 # CI/CD
 
-How code gets checked and shipped. Decisions: [0003](decisions/0003-github-actions-over-jenkins.md), [0004](decisions/0004-defer-ecs-stay-on-compose.md).
+How code gets checked and shipped. Decisions: [032](decisions/032-github-actions-over-jenkins.md), [033](decisions/033-defer-ecs-stay-on-compose.md).
 
 ## Pipeline overview
 1. **CI** (`.github/workflows/ci.yml`): runs on every pull request to `dev` and every push to `dev`. (Done)
-2. **Image build** (planned): on merge to `dev`, build Docker images and push to GHCR tagged by commit SHA.
+2. **Image build** (`.github/workflows/images.yml`): on merge to `dev`, builds the backend Docker image and pushes it to GHCR as `ghcr.io/<owner>/order-flow-backend:<commit-sha>`. See [034](decisions/034-container-images-ghcr-sha-tags.md). The frontend is not containerised: it deploys on its managed host (ADR 026).
 3. **Deploy** (planned): manual approval via the `production` environment, then SSH to EC2 and run `deploy.sh`.
 
 ## What CI runs

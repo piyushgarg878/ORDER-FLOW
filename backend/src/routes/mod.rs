@@ -1,0 +1,50 @@
+mod auth_routes;
+mod bots;
+mod health;
+mod internal;
+mod webhooks;
+
+use axum::{
+    extract::{Request, State},
+    http::{header, Method},
+    middleware::{self, Next},
+    response::Response,
+    routing::{get, post},
+    Router,
+};
+use tower_http::trace::TraceLayer;
+
+use crate::{error::AppError, state::AppState};
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/health", get(health::health))
+        .route("/auth/login", post(auth_routes::login))
+        .route("/auth/logout", post(auth_routes::logout))
+        .route("/me", get(auth_routes::me))
+        .route("/bot-types", get(bots::list_types))
+        .route("/bots", get(bots::list).post(bots::create))
+        .route("/bots/{id}", get(bots::get))
+        .route("/bots/{id}/telegram/link", post(bots::telegram_link))
+        .route("/bots/{id}/telegram/token", post(bots::telegram_token))
+        .route("/webhooks/{channel}", post(webhooks::inbound))
+        .route("/internal/send", post(internal::send))
+        .layer(middleware::from_fn_with_state(state.clone(), origin_check))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+/// CSRF defence for cookie auth (ADR 020): state-changing browser requests must
+/// come from an allowed origin. Server-to-server calls (webhooks, n8n) carry no
+/// Origin header and are authenticated by their own secrets.
+async fn origin_check(State(st): State<AppState>, req: Request, next: Next) -> Result<Response, AppError> {
+    let unsafe_method = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
+    if unsafe_method && !st.cfg.allowed_origins.is_empty() {
+        if let Some(origin) = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+            if !st.cfg.allowed_origins.iter().any(|o| o == origin) {
+                return Err(AppError::Forbidden("Origin not allowed".into()));
+            }
+        }
+    }
+    Ok(next.run(req).await)
+}

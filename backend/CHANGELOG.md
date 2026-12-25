@@ -1,0 +1,9 @@
+# Backend changelog
+
+## 0.1.0 (unreleased)
+- Axum service with health check, sqlx/Postgres migrations, cookie sessions (argon2id), account-scoped bots API matching the frontend client.
+- `ChannelAdapter` trait, Registry, normalized `Message`; Telegram adapter (getMe, setWebhook with `secret_token`, inbound parsing for text and voice, sendMessage).
+- Webhook inbox with dedupe, dispatcher with HMAC-signed calls to n8n, retries with backoff, reply relay, signed `/internal/send`.
+- AES-256-GCM token vault; webhook secrets stored hashed.
+- Dockerfile and compose (192 MB cap), example n8n echo workflow.
+- ADRs 027 to 031.

@@ -1,5 +1,5 @@
 # 008. Seller onboarding: self-service in the setup bot, invite codes as a gate
-Status: Proposed · Date: 2026-12-22
+Status: Deferred, see [018](018-defer-auth-and-backups.md) (design kept as the target) · Date: 2026-12-22
 ## Context
 The product is for any seller, not only shops we know: "a user creates a bot, we do the rest in the backend". Only that seller (and helpers they add) may change their data. Anyone can message a public bot.
 ## Options

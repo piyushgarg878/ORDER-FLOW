@@ -22,17 +22,26 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [001](001-record-decisions-as-adrs.md) | Record every decision as an ADR in the repo | Accepted |
 | [002](002-context-store-as-shared-core.md) | Context store is a shared core; the Telegram bot is a module on top | Proposed |
 | [003](003-postgres-as-datastore.md) | Postgres as the datastore (on the EC2 box) | Superseded by 015 |
-| [004](004-store-interface-sql-functions-and-subworkflows.md) | Context-store interface: SQL functions plus n8n sub-workflows | Proposed |
+| [004](004-store-interface-sql-functions-and-subworkflows.md) | Context-store interface: SQL functions plus n8n sub-workflows | Superseded by 022 |
 | [005](005-generic-records-plus-event-log.md) | Generic JSONB records plus an append-only event log | Proposed |
-| [006](006-bot-per-seller-with-shared-router.md) | One Telegram bot per seller, one shared webhook router | Proposed |
-| [007](007-multi-tenancy-seller-id.md) | Multi-tenancy by seller_id, enforced in the functions | Proposed |
-| [008](008-owner-onboarding-invite-codes.md) | Seller onboarding: self-service in the setup bot, invite codes as a gate | Proposed |
-| [009](009-webhook-ingestion-and-idempotency.md) | Webhook ingestion: secret header, fast 200, dedupe by update_id | Proposed |
+| [006](006-bot-per-seller-with-shared-router.md) | One Telegram bot per seller, one shared webhook router | Proposed (router part superseded by 022) |
+| [007](007-multi-tenancy-seller-id.md) | Multi-tenancy by seller_id, enforced in the functions | Proposed (amended by 019) |
+| [008](008-owner-onboarding-invite-codes.md) | Seller onboarding: self-service in the setup bot, invite codes as a gate | Proposed (amended by 021) |
+| [009](009-webhook-ingestion-and-idempotency.md) | Webhook ingestion: secret header, fast 200, dedupe by update_id | Proposed (moves to Rust, 022) |
 | [010](010-llm-proposes-code-commits.md) | LLM proposes, owner confirms, code commits | Proposed |
 | [011](011-customization-via-versioned-config-and-collectors.md) | Customization through versioned seller config and collectors | Proposed |
-| [012](012-secrets-handling.md) | Bot tokens encrypted in the database, key in server env | Proposed |
+| [012](012-secrets-handling.md) | Bot tokens encrypted in the database, key in server env | Proposed (done in Rust, 022) |
 | [013](013-owner-output-chat-and-csv-first.md) | Give data back through chat answers and CSV first, Sheets later | Proposed |
 | [014](014-retention-and-deletion.md) | Retention and deletion rules | Proposed |
 | [015](015-hosted-postgres-neon-free-tier.md) | Hosted Postgres on Neon's free tier | Proposed |
-| [016](016-seller-as-tenant-platform-agnostic.md) | Seller as the tenant; platform-agnostic, connectors later | Proposed |
+| [016](016-seller-as-tenant-platform-agnostic.md) | Seller as the tenant; platform-agnostic, connectors later | Proposed (amended by 019) |
 | [017](017-managed-bots-for-seller-bot-creation.md) | Create seller bots with Telegram Managed Bots; BotFather as fallback | Proposed |
+| [018](018-platform-stack-nextjs-rust-postgres.md) | Platform stack: Next.js, Rust + Axum, PostgreSQL | Proposed |
+| [019](019-multi-bot-model-and-account-tenant.md) | Multi-bot model: accounts own bots, bot types from a registry | Proposed |
+| [020](020-auth-backend-owned-sessions.md) | Auth: backend-owned sessions, email + password first | Proposed |
+| [021](021-telegram-linking-flow-from-web.md) | Telegram linking flow started from the web app | Proposed |
+| [022](022-rust-backend-control-plane-n8n-workflows.md) | Rust backend is the control plane; n8n runs bot workflows | Proposed |
+| [023](023-api-style-rest-first.md) | API style: REST now, SSE/WebSocket later, no gRPC | Proposed |
+| [024](024-frontend-architecture.md) | Frontend: Next.js App Router, typed client with mock mode | Proposed |
+| [025](025-redis-deferred-postgres-queue.md) | Defer Redis; Postgres for sessions, limits, queue | Proposed |
+| [026](026-hosting-and-deployment-split.md) | Frontend on managed host, backend and n8n on EC2 | Proposed |

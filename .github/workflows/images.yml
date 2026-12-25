@@ -36,3 +36,13 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Auto-deploy every merge to the dev environment (the EC2 box). A future
+  # `production` environment is deployed by hand via the Deploy workflow.
+  deploy-dev:
+    needs: backend
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      sha: ${{ github.sha }}
+    secrets: inherit

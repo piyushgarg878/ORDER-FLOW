@@ -37,25 +37,36 @@ pub async fn list_types(_a: AuthAccount) -> Json<&'static [BotType]> {
     Json(BOT_TYPES)
 }
 
-pub async fn list(State(st): State<AppState>, a: AuthAccount) -> Result<Json<Vec<BotDto>>, AppError> {
-    let rows = sqlx::query_as::<_, BotDto>(&format!("{BOT_SELECT} WHERE b.account_id = $1 ORDER BY b.created_at DESC"))
-        .bind(a.account_id)
-        .fetch_all(&st.db)
-        .await?;
+pub async fn list(
+    State(st): State<AppState>,
+    a: AuthAccount,
+) -> Result<Json<Vec<BotDto>>, AppError> {
+    let rows = sqlx::query_as::<_, BotDto>(&format!(
+        "{BOT_SELECT} WHERE b.account_id = $1 ORDER BY b.created_at DESC"
+    ))
+    .bind(a.account_id)
+    .fetch_all(&st.db)
+    .await?;
     Ok(Json(rows))
 }
 
 /// Account-scoped fetch. Another account's bot is a 404, never a 403, so ids do not leak.
 async fn fetch_bot(st: &AppState, account_id: Uuid, id: Uuid) -> Result<BotDto, AppError> {
-    sqlx::query_as::<_, BotDto>(&format!("{BOT_SELECT} WHERE b.account_id = $1 AND b.id = $2"))
-        .bind(account_id)
-        .bind(id)
-        .fetch_optional(&st.db)
-        .await?
-        .ok_or_else(|| AppError::NotFound("Bot not found".into()))
+    sqlx::query_as::<_, BotDto>(&format!(
+        "{BOT_SELECT} WHERE b.account_id = $1 AND b.id = $2"
+    ))
+    .bind(account_id)
+    .bind(id)
+    .fetch_optional(&st.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Bot not found".into()))
 }
 
-pub async fn get(State(st): State<AppState>, a: AuthAccount, Path(id): Path<Uuid>) -> Result<Json<BotDto>, AppError> {
+pub async fn get(
+    State(st): State<AppState>,
+    a: AuthAccount,
+    Path(id): Path<Uuid>,
+) -> Result<Json<BotDto>, AppError> {
     Ok(Json(fetch_bot(&st, a.account_id, id).await?))
 }
 
@@ -66,10 +77,16 @@ pub struct CreateBot {
     bot_type: String,
 }
 
-pub async fn create(State(st): State<AppState>, a: AuthAccount, Json(b): Json<CreateBot>) -> Result<Json<BotDto>, AppError> {
+pub async fn create(
+    State(st): State<AppState>,
+    a: AuthAccount,
+    Json(b): Json<CreateBot>,
+) -> Result<Json<BotDto>, AppError> {
     let name = b.name.trim();
     if name.is_empty() || name.chars().count() > 80 {
-        return Err(AppError::BadRequest("Name must be 1 to 80 characters".into()));
+        return Err(AppError::BadRequest(
+            "Name must be 1 to 80 characters".into(),
+        ));
     }
     match bot_types::find(&b.bot_type) {
         Some(t) if t.status == "available" => {}
@@ -88,7 +105,10 @@ pub async fn create(State(st): State<AppState>, a: AuthAccount, Json(b): Json<Cr
 
 /// Managed-bot deep link (ADR 021, option 2) is not built yet: it needs the
 /// phase-0 spike on Telegram Managed Bots. The token path below works today.
-pub async fn telegram_link(_a: AuthAccount, Path(_id): Path<Uuid>) -> Result<Json<Value>, AppError> {
+pub async fn telegram_link(
+    _a: AuthAccount,
+    Path(_id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
     Err(AppError::NotImplemented(
         "One-tap linking is not available yet. Paste a BotFather token instead.".into(),
     ))
@@ -114,31 +134,53 @@ pub async fn telegram_token(
 ///   2. reject if that channel identity already belongs to another bot
 ///   3. register webhook with a fresh per-bot secret
 ///   4. store encrypted token + secret hash, mark bot active
-pub async fn link_channel(st: &AppState, account_id: Uuid, bot_id: Uuid, channel: &str, token: &str) -> Result<(), AppError> {
+pub async fn link_channel(
+    st: &AppState,
+    account_id: Uuid,
+    bot_id: Uuid,
+    channel: &str,
+    token: &str,
+) -> Result<(), AppError> {
     let bot = fetch_bot(st, account_id, bot_id).await?;
-    let adapter = st.channels.get(channel).ok_or_else(|| AppError::NotFound("Unknown channel".into()))?;
-    if !bot_types::find(&bot.bot_type).map(|t| t.channels.contains(&channel)).unwrap_or(false) {
-        return Err(AppError::BadRequest("This bot type does not support that channel".into()));
+    let adapter = st
+        .channels
+        .get(channel)
+        .ok_or_else(|| AppError::NotFound("Unknown channel".into()))?;
+    if !bot_types::find(&bot.bot_type)
+        .map(|t| t.channels.contains(&channel))
+        .unwrap_or(false)
+    {
+        return Err(AppError::BadRequest(
+            "This bot type does not support that channel".into(),
+        ));
     }
-    let creds = Credentials { token: token.to_string() };
+    let creds = Credentials {
+        token: token.to_string(),
+    };
 
     let identity = adapter.identify(&creds).await?;
 
-    let taken: Option<(Uuid,)> =
-        sqlx::query_as("SELECT bot_id FROM bot_channels WHERE channel = $1 AND external_id = $2 AND bot_id <> $3")
-            .bind(channel)
-            .bind(&identity.external_id)
-            .bind(bot_id)
-            .fetch_optional(&st.db)
-            .await?;
+    let taken: Option<(Uuid,)> = sqlx::query_as(
+        "SELECT bot_id FROM bot_channels WHERE channel = $1 AND external_id = $2 AND bot_id <> $3",
+    )
+    .bind(channel)
+    .bind(&identity.external_id)
+    .bind(bot_id)
+    .fetch_optional(&st.db)
+    .await?;
     if taken.is_some() {
-        return Err(AppError::Conflict("That bot is already linked to another ORDER-FLOW bot".into()));
+        return Err(AppError::Conflict(
+            "That bot is already linked to another ORDER-FLOW bot".into(),
+        ));
     }
 
     let secret = random_token();
     let url = format!("{}/webhooks/{}", st.cfg.public_base_url, channel);
     if let Err(e) = adapter.register_webhook(&creds, &url, &secret).await {
-        sqlx::query("UPDATE bots SET status = 'error' WHERE id = $1").bind(bot_id).execute(&st.db).await?;
+        sqlx::query("UPDATE bots SET status = 'error' WHERE id = $1")
+            .bind(bot_id)
+            .execute(&st.db)
+            .await?;
         return Err(e.into());
     }
 

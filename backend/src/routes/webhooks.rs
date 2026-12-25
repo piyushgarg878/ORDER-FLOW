@@ -17,10 +17,15 @@ pub async fn inbound(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<StatusCode, AppError> {
-    let adapter = st.channels.get(&channel).ok_or_else(|| AppError::NotFound("Unknown channel".into()))?;
+    let adapter = st
+        .channels
+        .get(&channel)
+        .ok_or_else(|| AppError::NotFound("Unknown channel".into()))?;
 
     // Unknown or missing secret: 401 and nothing else happens.
-    let secret = adapter.webhook_secret(&headers).ok_or(AppError::Unauthorized)?;
+    let secret = adapter
+        .webhook_secret(&headers)
+        .ok_or(AppError::Unauthorized)?;
     let bot: Option<(Uuid,)> = sqlx::query_as(
         "SELECT c.bot_id FROM bot_channels c JOIN bots b ON b.id = c.bot_id
          WHERE c.channel = $1 AND c.webhook_secret_hash = $2 AND b.status = 'active'",

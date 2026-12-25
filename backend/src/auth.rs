@@ -1,7 +1,13 @@
 //! Backend-owned sessions (ADR 020): opaque random cookie, sha256 stored in Postgres.
 
-use argon2::{password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString}, Argon2};
-use axum::{extract::FromRequestParts, http::{header, request::Parts}};
+use argon2::{
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Argon2,
+};
+use axum::{
+    extract::FromRequestParts,
+    http::{header, request::Parts},
+};
 use uuid::Uuid;
 
 use crate::{crypto::sha256_hex, error::AppError, state::AppState};

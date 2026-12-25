@@ -19,20 +19,28 @@ pub struct LoginBody {
 
 fn cookie(st: &AppState, value: &str, max_age: i64) -> HeaderValue {
     let secure = if st.cfg.cookie_secure { "; Secure" } else { "" };
-    HeaderValue::from_str(&format!("{COOKIE}={value}; HttpOnly; SameSite=Lax; Path=/; Max-Age={max_age}{secure}"))
-        .expect("cookie header")
+    HeaderValue::from_str(&format!(
+        "{COOKIE}={value}; HttpOnly; SameSite=Lax; Path=/; Max-Age={max_age}{secure}"
+    ))
+    .expect("cookie header")
 }
 
-pub async fn login(State(st): State<AppState>, Json(b): Json<LoginBody>) -> Result<Response, AppError> {
+pub async fn login(
+    State(st): State<AppState>,
+    Json(b): Json<LoginBody>,
+) -> Result<Response, AppError> {
     let email = b.email.trim().to_lowercase();
     if st.login_limiter.blocked(&email) {
-        return Err(AppError::TooMany("Too many attempts. Try again in a few minutes.".into()));
+        return Err(AppError::TooMany(
+            "Too many attempts. Try again in a few minutes.".into(),
+        ));
     }
-    let row: Option<(Uuid, String)> =
-        sqlx::query_as("SELECT id, password_hash FROM accounts WHERE email = $1 AND status = 'active'")
-            .bind(&email)
-            .fetch_optional(&st.db)
-            .await?;
+    let row: Option<(Uuid, String)> = sqlx::query_as(
+        "SELECT id, password_hash FROM accounts WHERE email = $1 AND status = 'active'",
+    )
+    .bind(&email)
+    .fetch_optional(&st.db)
+    .await?;
     // Always run one argon2 verify so unknown emails cost the same time.
     let ok = match &row {
         Some((_, h)) => verify_password(&b.password, h),
@@ -57,15 +65,26 @@ pub async fn login(State(st): State<AppState>, Json(b): Json<LoginBody>) -> Resu
         .execute(&st.db)
         .await?;
     // Opportunistic cleanup keeps the table small without a scheduler.
-    sqlx::query("DELETE FROM sessions WHERE expires_at < now()").execute(&st.db).await?;
+    sqlx::query("DELETE FROM sessions WHERE expires_at < now()")
+        .execute(&st.db)
+        .await?;
     let mut headers = HeaderMap::new();
-    headers.insert(header::SET_COOKIE, cookie(&st, &token, SESSION_DAYS * 86400));
+    headers.insert(
+        header::SET_COOKIE,
+        cookie(&st, &token, SESSION_DAYS * 86400),
+    );
     Ok((headers, Json(json!({ "id": id, "email": email }))).into_response())
 }
 
-pub async fn logout(State(st): State<AppState>, parts: axum::http::request::Parts) -> Result<Response, AppError> {
+pub async fn logout(
+    State(st): State<AppState>,
+    parts: axum::http::request::Parts,
+) -> Result<Response, AppError> {
     if let Some(t) = read_cookie(&parts) {
-        sqlx::query("DELETE FROM sessions WHERE id_hash = $1").bind(sha256_hex(&t)).execute(&st.db).await?;
+        sqlx::query("DELETE FROM sessions WHERE id_hash = $1")
+            .bind(sha256_hex(&t))
+            .execute(&st.db)
+            .await?;
     }
     let mut headers = HeaderMap::new();
     headers.insert(header::SET_COOKIE, cookie(&st, "", 0));

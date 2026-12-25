@@ -49,3 +49,5 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [033](033-github-actions-over-jenkins.md) | GitHub Actions for CI/CD, not Jenkins | Accepted |
 | [034](034-defer-ecs-stay-on-compose.md) | Stay on Docker Compose on EC2, defer ECS | Accepted |
 | [035](035-container-images-ghcr-sha-tags.md) | Backend image in GHCR, tagged by commit SHA | Accepted |
+| [036](036-dev-environment-first-production-later.md) | EC2 box is the `dev` environment; `production` later | Accepted |
+| [037](037-ssh-deploy-with-health-check-rollback.md) | Deploy over SSH with versioned script, health check, rollback | Accepted |

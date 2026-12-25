@@ -1,4 +1,4 @@
-# 032. GitHub Actions for CI/CD, not Jenkins
+# 033. GitHub Actions for CI/CD, not Jenkins
 
 Status: Accepted · Date: 2026-12-25
 

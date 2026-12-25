@@ -1,4 +1,4 @@
-# 033. Stay on Docker Compose on EC2, defer ECS
+# 034. Stay on Docker Compose on EC2, defer ECS
 
 Status: Accepted · Date: 2026-12-25
 

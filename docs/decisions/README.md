@@ -33,18 +33,19 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [012](012-secrets-handling.md) | Bot tokens encrypted in the database, key in server env | Proposed (done in Rust, 022) |
 | [013](013-owner-output-chat-and-csv-first.md) | Give data back through chat answers and CSV first, Sheets later | Proposed |
 | [014](014-retention-and-deletion.md) | Retention and deletion rules | Proposed |
-| [015](015-hosted-postgres-neon-free-tier.md) | Hosted Postgres on Neon's free tier | Proposed |
+| [015](015-hosted-postgres-neon-free-tier.md) | Hosted Postgres on Neon's free tier | Accepted |
 | [016](016-seller-as-tenant-platform-agnostic.md) | Seller as the tenant; platform-agnostic, connectors later | Proposed (amended by 019) |
 | [017](017-managed-bots-for-seller-bot-creation.md) | Create seller bots with Telegram Managed Bots; BotFather as fallback | Proposed |
 | [018](018-platform-stack-nextjs-rust-postgres.md) | Platform stack: Next.js, Rust + Axum, PostgreSQL | Proposed |
 | [019](019-multi-bot-model-and-account-tenant.md) | Multi-bot model: accounts own bots, bot types from a registry | Proposed |
-| [020](020-auth-backend-owned-sessions.md) | Auth: backend-owned sessions, email + password first | Proposed |
+| [020](020-auth-backend-owned-sessions.md) | Auth: backend-owned sessions, email + password first | Proposed (implementation deferred, 032) |
 | [021](021-telegram-linking-flow-from-web.md) | Telegram linking flow started from the web app | Proposed |
 | [022](022-rust-backend-control-plane-n8n-workflows.md) | Rust backend is the control plane; n8n runs bot workflows | Proposed |
 | [023](023-api-style-rest-first.md) | API style: REST now, SSE/WebSocket later, no gRPC | Proposed |
 | [024](024-frontend-architecture.md) | Frontend: Next.js App Router, typed client with mock mode | Proposed |
 | [025](025-redis-deferred-postgres-queue.md) | Defer Redis; Postgres for sessions, limits, queue | Proposed |
 | [026](026-hosting-and-deployment-split.md) | Frontend on managed host, backend and n8n on EC2 | Proposed |
-| [032](032-github-actions-over-jenkins.md) | GitHub Actions for CI/CD, not Jenkins | Accepted |
-| [033](033-defer-ecs-stay-on-compose.md) | Stay on Docker Compose on EC2, defer ECS | Accepted |
-| [034](034-container-images-ghcr-sha-tags.md) | Backend image in GHCR, tagged by commit SHA | Accepted |
+| [032](032-defer-auth-and-backups.md) | Defer auth and database backups until core functionality works | Accepted |
+| [033](033-github-actions-over-jenkins.md) | GitHub Actions for CI/CD, not Jenkins | Accepted |
+| [034](034-defer-ecs-stay-on-compose.md) | Stay on Docker Compose on EC2, defer ECS | Accepted |
+| [035](035-container-images-ghcr-sha-tags.md) | Backend image in GHCR, tagged by commit SHA | Accepted |

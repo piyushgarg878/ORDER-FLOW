@@ -16,10 +16,10 @@ Ground rules (from project rules)
 | Measure latency from the EC2 box: warm query, and first query after 5+ idle minutes | Numbers in the server README |
 | Spike: one n8n Webhook receiving two test bots, routed by secret header; confirm 200 within 1 s | ADR 006 confirmed or amended |
 | Spike: Telegram Managed Bots end to end (create child bot, fetch token, set webhook, send message, rotate token) | ADR 017 confirmed or amended; BotFather fallback decided |
-| Backup job (daily `pg_dump` to object storage, 7 daily + 4 weekly copies) and a restore test into a scratch database | Script + README section |
+| ~~Backup job (daily `pg_dump`, restore test)~~ deferred by Piyush on 2026-12-25 (ADR 032); must be done before any real seller data | Tracked here |
 | Usage alerts at 70 percent of Neon storage and compute-hour limits | Alert workflow |
 | Server README and CHANGELOG skeleton under `/opt/order-flow` | Docs |
-Exit: webhook and managed-bot spikes work, backup restored once, RAM headroom at least 400 MB with n8n running, cold-start latency known.
+Exit: webhook and managed-bot spikes work, RAM headroom at least 400 MB with n8n running, cold-start latency known.
 
 ## Phase 1: Context store core (about 1 week)
 - SQL migrations (`infra/db/migrations/`, numbered, forward only): tables from [context-store.md](context-store.md).
@@ -73,9 +73,9 @@ Sheets mirror, CSV or photo bulk import, web editor for settings, semantic recal
 Answered (2026-12-22): the product is seller-based, not shop-based, and any seller can use it (ADR 016); the database is a free hosted Postgres, with Neon recommended over Supabase (ADR 015); the seller creates a bot and the backend does the rest (ADR 017).
 
 Still open
-1. **Neon or Supabase?** Recommended Neon Free (ADR 015) because Supabase Free pauses after a week of inactivity. Do you already have an account with either, and is the Sydney region fine?
-2. **Signup mode for the pilot.** Recommended invite-only, then open (ADR 008). OK?
-3. **Backup storage**: a daily dump to an S3 bucket in your AWS account (a few cents a month) is assumed. Acceptable?
+1. ~~Neon or Supabase?~~ **Decided 2026-12-25: Neon Free, Sydney** (ADR 015).
+2. ~~Signup mode~~ **Deferred**: auth is built after the core works (ADR 032).
+3. ~~Backup storage~~ **Deferred**: no daily dump for now (ADR 032). Revisit before any real seller data.
 4. **Languages for sellers at launch**: English, Hindi, Hinglish only, or others?
 5. **Which model and STT provider** for parsing and voice? A cheap hosted small model is assumed; any provider you already have a key for?
 6. **Pilot sellers**: who are the first one or two, and what do they sell and where (shop, Shopify, other)? Do they already keep a product list or sheet we can import?

@@ -1,6 +1,6 @@
-# 0003: Use GitHub Actions for CI/CD, not Jenkins
+# 033. GitHub Actions for CI/CD, not Jenkins
 
-Status: accepted (2026-12-25)
+Status: Accepted · Date: 2026-12-25
 
 ## Context
 ORDER-FLOW needs automated checks on every change and a repeatable way to build images and deploy to one EC2 box. The code already lives on GitHub, the team is one person, and cost must stay near zero.

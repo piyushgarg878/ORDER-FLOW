@@ -46,3 +46,6 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [025](025-redis-deferred-postgres-queue.md) | Defer Redis; Postgres for sessions, limits, queue | Proposed |
 | [026](026-hosting-and-deployment-split.md) | Frontend on managed host, backend and n8n on EC2 | Proposed |
 | [032](032-defer-auth-and-backups.md) | Defer auth and database backups until core functionality works | Accepted |
+| [033](033-github-actions-over-jenkins.md) | GitHub Actions for CI/CD, not Jenkins | Accepted |
+| [034](034-defer-ecs-stay-on-compose.md) | Stay on Docker Compose on EC2, defer ECS | Accepted |
+| [035](035-container-images-ghcr-sha-tags.md) | Backend image in GHCR, tagged by commit SHA | Accepted |

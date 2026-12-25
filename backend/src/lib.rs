@@ -12,7 +12,12 @@ use std::sync::Arc;
 
 use sqlx::postgres::PgPoolOptions;
 
-use crate::{channel::Registry, config::Config, crypto::Vault, state::{AppState, LoginLimiter}};
+use crate::{
+    channel::Registry,
+    config::Config,
+    crypto::Vault,
+    state::{AppState, LoginLimiter},
+};
 
 /// Connect, migrate, and assemble shared state.
 pub async fn build_state(cfg: Config) -> anyhow::Result<AppState> {

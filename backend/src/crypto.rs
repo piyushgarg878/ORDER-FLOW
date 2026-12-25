@@ -1,7 +1,10 @@
 //! Small crypto helpers: token vault (AES-256-GCM), hashing, HMAC signing.
 
 use aes_gcm::{aead::Aead, Aes256Gcm, Key, KeyInit, Nonce};
-use base64::{engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}, Engine};
+use base64::{
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    Engine,
+};
 use hmac::{Hmac, Mac};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
@@ -18,14 +21,20 @@ impl Vault {
     pub fn from_base64(key_b64: &str) -> anyhow::Result<Self> {
         let raw = STANDARD.decode(key_b64.trim())?;
         anyhow::ensure!(raw.len() == 32, "TOKEN_ENC_KEY must decode to 32 bytes");
-        Ok(Self { cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&raw)) })
+        Ok(Self {
+            cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&raw)),
+        })
     }
 
     pub fn encrypt(&self, plain: &str) -> Vec<u8> {
         let mut nonce = [0u8; 12];
         rand::thread_rng().fill_bytes(&mut nonce);
         let mut out = nonce.to_vec();
-        out.extend(self.cipher.encrypt(Nonce::from_slice(&nonce), plain.as_bytes()).expect("aes-gcm encrypt"));
+        out.extend(
+            self.cipher
+                .encrypt(Nonce::from_slice(&nonce), plain.as_bytes())
+                .expect("aes-gcm encrypt"),
+        );
         out
     }
 
@@ -61,11 +70,21 @@ pub fn sign(secret: &str, timestamp: i64, body: &[u8]) -> String {
 }
 
 /// Verify a signature and that the timestamp is within `max_skew_secs` of `now`.
-pub fn verify(secret: &str, timestamp: i64, now: i64, body: &[u8], signature: &str, max_skew_secs: i64) -> bool {
+pub fn verify(
+    secret: &str,
+    timestamp: i64,
+    now: i64,
+    body: &[u8],
+    signature: &str,
+    max_skew_secs: i64,
+) -> bool {
     if (now - timestamp).abs() > max_skew_secs {
         return false;
     }
-    sign(secret, timestamp, body).as_bytes().ct_eq(signature.as_bytes()).into()
+    sign(secret, timestamp, body)
+        .as_bytes()
+        .ct_eq(signature.as_bytes())
+        .into()
 }
 
 #[cfg(test)]

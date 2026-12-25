@@ -30,10 +30,15 @@ impl Config {
             n8n_webhook_url: opt("N8N_WEBHOOK_URL"),
             n8n_hmac_secret: req("N8N_HMAC_SECRET")?,
             allowed_origins: opt("ALLOWED_ORIGINS")
-                .map(|v| v.split(',').map(|s| s.trim().trim_end_matches('/').to_string()).collect())
+                .map(|v| {
+                    v.split(',')
+                        .map(|s| s.trim().trim_end_matches('/').to_string())
+                        .collect()
+                })
                 .unwrap_or_default(),
             cookie_secure: opt("COOKIE_SECURE").map(|v| v != "false").unwrap_or(true),
-            telegram_api_base: opt("TELEGRAM_API_BASE").unwrap_or_else(|| "https://api.telegram.org".into()),
+            telegram_api_base: opt("TELEGRAM_API_BASE")
+                .unwrap_or_else(|| "https://api.telegram.org".into()),
         })
     }
 }

@@ -1,4 +1,4 @@
-import { ApiClient, ApiError } from "./types";
+import { ApiClient, ApiError, type WebChannel } from "./types";
 
 /**
  * The backend answers with a short plain-text message. Anything else (an HTML error page from
@@ -38,4 +38,12 @@ export const httpClient: ApiClient = {
   createBot: (input) => call("POST", "/bots", input),
   startTelegramLink: (id) => call("POST", `/bots/${id}/telegram/link`),
   linkTelegramWithToken: (id, token) => call("POST", `/bots/${id}/telegram/token`, { token }),
+  getWebChannel: (id) =>
+    call<WebChannel>("GET", `/bots/${id}/web`).catch((e) => {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }),
+  createWebChannel: (id, settings) => call("POST", `/bots/${id}/web`, settings),
+  updateWebChannel: (id, settings) => call("PATCH", `/bots/${id}/web`, settings),
+  rotateWebKey: (id) => call("POST", `/bots/${id}/web/rotate-key`),
 };

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon, Logo } from "@/components/Icons";
 import { PrefToggles } from "@/components/PrefToggles";
 import { usePrefs } from "@/components/Prefs";
+import { ErrorState, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import type { User } from "@/lib/api/types";
 
@@ -19,12 +20,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { t } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    api.me().then((u) => (u ? setUser(u) : router.replace("/login")));
+  const check = useCallback(() => {
+    setFailed(false);
+    api.me().then((u) => (u ? setUser(u) : router.replace("/login"))).catch(() => setFailed(true));
   }, [router]);
+  useEffect(check, [check]);
 
-  if (!user) return <p className="p-8 text-sm mu">{t("loading")}</p>;
+  if (failed) return <div className="mx-auto max-w-md p-6 pt-24"><ErrorState onRetry={check} /></div>;
+  if (!user) return (
+    <div className="mx-auto flex max-w-[1000px] flex-col gap-4 p-6 md:p-11" aria-busy="true" role="status" aria-label={t("sessionChecking")}>
+      <Skeleton style={{ height: 44, width: 260 }} /><Skeleton style={{ height: 132 }} />
+    </div>
+  );
 
   async function logout() {
     await api.logout();
@@ -34,6 +43,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
+      <a href="#main" className="skip">{t("skipNav")}</a>
       {/* Mobile top bar */}
       <header className="ink oi flex items-center justify-between gap-3 px-4 py-3 md:hidden">
         <Link href="/bots" className="flex items-center gap-2 font-bold" style={{ color: "var(--onink)" }}>
@@ -80,7 +90,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-11 md:py-9">{children}</main>
+      <main id="main" className="min-w-0 flex-1 px-4 py-6 md:px-11 md:py-9">{children}</main>
     </div>
   );
 }

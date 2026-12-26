@@ -165,6 +165,10 @@ task_n8n_import() {
   docker exec "$c" n8n import:workflow --input=/tmp/orderflow-workflow.json 2>&1 | grep -v 'license SDK' | sed 's/^/  import: /'
   # The old echo workflow listens on the same path; deactivate it so only one answers (ADR 060).
   docker exec "$c" n8n unpublish:workflow --id="$N8N_OLD_WF_ID" 2>&1 | grep -v 'license SDK' | sed 's/^/  retire-old: /' || true
+  # The running n8n still holds the old webhook registration, which makes publishing the new workflow
+  # fail with "conflict with one of the webhooks". Restart first so the path is free.
+  (cd "$BASE" && docker compose restart n8n) >/dev/null
+  sleep 25
   # publish:workflow replaces the deprecated update:workflow --active=true.
   docker exec "$c" n8n publish:workflow --id="$N8N_WF_ID" 2>&1 | grep -v 'license SDK' | sed 's/^/  publish: /'
   docker exec -u root "$c" rm -f /tmp/orderflow-workflow.json || true

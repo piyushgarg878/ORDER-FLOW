@@ -36,8 +36,28 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      # Throwaway database so the end-to-end and order tests really run (they skip without it).
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: orderflow_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/orderflow_test
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: n8n workflow logic tests and build check
+        working-directory: backend/n8n
+        run: |
+          npm test
+          npm run check
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

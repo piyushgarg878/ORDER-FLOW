@@ -41,6 +41,11 @@ jobs:
   # `production` environment is deployed by hand via the Deploy workflow.
   deploy-dev:
     needs: backend
+    # A called workflow cannot have more rights than its caller grants.
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
     uses: ./.github/workflows/deploy.yml
     with:
       environment: dev

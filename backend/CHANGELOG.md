@@ -13,3 +13,6 @@
 - ORDER-INTAKE-ENGINE (migration 0004): new `order_intake_engine` module, signed `POST /internal/intake/parse`, table `intake_parses`, `orders.intake_parse_id`. LLM (Anthropic or OpenAI-compatible, `INTAKE_*` settings) returns items only; strict validation, catalog mapping, unit conversion, per-shop daily cap, circuit breaker, stored metadata, 90-day raw text retention. n8n workflow calls it and falls back to the rule-based parser. Configure server env gains `INTAKE_API_KEY` handling. ADRs 065 to 071.
 - ORDER-INTAKE-ENGINE: `openrouter` provider (OpenAI-compatible, routing limited to endpoints that support structured outputs), `openrouter` choice and model-id check in Configure server env. ADR 072.
 - ORDER-INTAKE-ENGINE: `GET /bots/{id}/intake-parses` (session auth) and Server ops task `intake-eval`. ADR 073.
+
+## Server power workflow (ADR 074)
+- New manual workflow `Server power` (status / stop / start). Stopping never terminates. Needs `ec2:StopInstances`, added to `infra/github-oidc/setup.sh` (re-run it once).

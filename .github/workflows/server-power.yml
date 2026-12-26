@@ -1,0 +1,56 @@
+name: Server power
+
+# Manual start / stop / status of the dev EC2 instance (ADR 074).
+# Uses the same OIDC role as Deploy. Stop never terminates: the role has no TerminateInstances.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev]
+        default: dev
+      action:
+        description: What to do
+        type: choice
+        options: [status, stop, start]
+        default: status
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  power:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: ops-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-power-${{ inputs.environment }}
+      - name: Run ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          state() { aws ec2 describe-instances --instance-ids "$INSTANCE_ID" --query 'Reservations[0].Instances[0].State.Name' --output text; }
+          echo "State before: $(state)"
+          case "$ACTION" in
+            stop)
+              if ! aws ec2 stop-instances --instance-ids "$INSTANCE_ID" >/dev/null; then
+                echo "::error::Stop was refused. The role needs ec2:StopInstances: re-run infra/github-oidc/setup.sh (ADR 074)."; exit 1
+              fi
+              aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID" ;;
+            start)
+              [ "$(state)" = "stopped" ] && aws ec2 start-instances --instance-ids "$INSTANCE_ID" >/dev/null
+              aws ec2 wait instance-running --instance-ids "$INSTANCE_ID" ;;
+            status) ;;
+          esac
+          echo "State now: $(state)"

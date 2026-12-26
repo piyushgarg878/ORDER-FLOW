@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Deploys one backend image to this server, health-checks it, rolls back on failure.
 #
-# Run as root (the CI job copies it over and runs it with sudo). Usage:
-#   deploy-backend.sh <full-image-ref>          e.g. ghcr.io/owner/order-flow-backend:<sha>
-# Line 1 of stdin may carry "GHCR_TOKEN=<token>" (short-lived, from the CI run);
-# it is used for one `docker login`, then `docker logout`. It is never written to disk by us.
+# Run as root (CI runs it through AWS SSM Run Command, which executes as root). Usage:
+#   GHCR_TOKEN=<token> deploy-backend.sh <full-image-ref>   e.g. ghcr.io/owner/order-flow-backend:<sha>
+# GHCR_TOKEN (short-lived, from the CI run) is used for one `docker login`, then `docker logout`.
 set -euo pipefail
 
 IMAGE="${1:?usage: deploy-backend.sh <image-ref>}"
@@ -39,10 +38,11 @@ healthy() {
 up() { BACKEND_IMAGE="$1" BACKEND_ENV_FILE="$ENV_FILE" "${COMPOSE[@]}" up -d --no-build --remove-orphans; }
 
 # Pull (login only for the duration of the pull).
-if IFS= read -r -t 2 first_line && [[ "$first_line" == GHCR_TOKEN=* ]]; then
-  printf '%s' "${first_line#GHCR_TOKEN=}" | docker login ghcr.io -u ci --password-stdin >/dev/null
+if [ -n "${GHCR_TOKEN:-}" ]; then
+  printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u ci --password-stdin >/dev/null
   trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
 fi
+unset GHCR_TOKEN
 docker pull "$IMAGE" >/dev/null
 docker logout ghcr.io >/dev/null 2>&1 || true
 

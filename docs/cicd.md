@@ -5,7 +5,7 @@ How code gets checked and shipped. Decisions: [033](decisions/033-github-actions
 ## Pipeline overview
 1. **CI** (`.github/workflows/ci.yml`): runs on every pull request to `dev` and every push to `dev`. (Done)
 2. **Image build** (`.github/workflows/images.yml`): on merge to `dev`, builds the backend Docker image and pushes it to GHCR as `ghcr.io/<owner>/order-flow-backend:<commit-sha>`. See [035](decisions/035-container-images-ghcr-sha-tags.md). The frontend is not containerised: it deploys on its managed host (ADR 026).
-3. **Deploy** (`.github/workflows/deploy.yml`, `deploy/deploy-backend.sh`): after each image build, the backend is deployed automatically to the `dev` environment (the EC2 box). A `production` environment with a required reviewer is added later without changing the workflow. See [036](decisions/036-dev-environment-first-production-later.md) and [037](decisions/037-ssh-deploy-with-health-check-rollback.md).
+3. **Deploy** (`.github/workflows/deploy.yml`, `deploy/deploy-backend.sh`): after each image build, the backend is deployed automatically to the `dev` environment (the EC2 box). A `production` environment with a required reviewer is added later without changing the workflow. See [036](decisions/036-dev-environment-first-production-later.md) and [037](decisions/037-ssh-deploy-with-health-check-rollback.md) (superseded in part by [038](decisions/038-deploy-via-ssm-with-github-oidc.md)).
 
 ## What CI runs
 | Job | Runs when | Steps |
@@ -33,35 +33,41 @@ Tip: requiring only `ci-ok` means the rule keeps working whether the backend job
 
 ## Deploying to the `dev` environment
 
-### 1. Create the GitHub environment and secrets (you do this)
-Settings > Environments > New environment, name it exactly `dev` (leave "Required reviewers" off). In that environment add **Environment secrets**:
+Access path: GitHub OIDC -> short-lived AWS role -> SSM Run Command ([038](decisions/038-deploy-via-ssm-with-github-oidc.md)). No SSH, no stored AWS keys.
 
-| Secret | Value |
+### 1. One-time AWS setup (you do this)
+On your Mac with the AWS CLI signed in as an admin:
+
+    ./infra/github-oidc/setup.sh <instance-id> <region>
+
+It (a) adds GitHub as an OIDC identity provider, (b) creates role `order-flow-github-deploy` that only `repo:piyushgarg878/ORDER-FLOW:environment:dev` can assume, allowed to describe instances, start **that** instance and run shell commands on **that** instance, and (c) makes sure the instance has a role with `AmazonSSMManagedInstanceCore` so the SSM agent (preinstalled on Amazon Linux 2023) can register. It prints the values below. It is safe to re-run.
+
+### 2. GitHub environment (you do this)
+Settings > Environments > New environment, name exactly `dev`, no required reviewers. Under **Environment variables** (variables, not secrets; none are sensitive) add:
+
+| Variable | Value |
 |---|---|
-| `EC2_HOST` | the box's public DNS name or IP |
-| `EC2_USER` | `ec2-user` |
-| `EC2_SSH_KEY` | the **private** half of a key made only for deploys (see below) |
-| `EC2_KNOWN_HOSTS` | recommended: output of `ssh-keyscan -t ed25519 <host>`; pins the server so nobody can impersonate it |
+| `AWS_ROLE_ARN` | `arn:aws:iam::<account>:role/order-flow-github-deploy` (printed by the script) |
+| `AWS_REGION` | the instance's region, e.g. `ap-southeast-2` |
+| `EC2_INSTANCE_ID` | `i-...` |
 
-Until `EC2_HOST`, `EC2_USER` and `EC2_SSH_KEY` exist, the deploy job skips itself with a warning instead of failing.
+Until all three exist, the deploy job skips itself with a warning instead of failing. The old `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_KNOWN_HOSTS` secrets are no longer used; delete them if you created them.
 
-Make the deploy key on your laptop: `ssh-keygen -t ed25519 -f ~/.ssh/order-flow-deploy -C order-flow-deploy -N ""`. Put the `.pub` line in `~ec2-user/.ssh/authorized_keys` on the server and paste the private file into the GitHub secret. Never paste it in chat.
+### 3. One-time server setup
+- Create `/opt/order-flow/backend.env` (mode 600, root) with the variables from `backend/.env.example`, using `bin/set-secret` for each value. Steps 2 and 4 to 6 of `backend/DEPLOY.md` still apply (secrets, tunnel hostname, n8n side, first account).
+- Port 22 no longer has to be open to the internet for deploys. Close it in the security group if you do not log in over SSH.
 
-### 2. One-time server setup (documented, nothing automatic)
-On the box, in `/opt/order-flow`:
-- Create `/opt/order-flow/backend.env` (mode 600, root) with the variables from `backend/.env.example`; use `bin/set-secret` for each value. Steps 2 and 4 to 6 of `backend/DEPLOY.md` still apply (secrets, tunnel hostname, n8n side, first account).
-- Port 22 must accept connections from GitHub's runners (security group). Keep password login off.
-
-Then add this to the server `README.md` (Layout and Commands) and `Changelog`:
-- Layout: `backend/` (compose file and `current_image` / `previous_image`, written by CI), `backend.env` (secrets), `deploys.log` (one line per deploy event).
+Add this to the server `README.md` and `Changelog` (on the box; I cannot edit it from here):
+- Layout: `backend/` (compose file, `current_image`, `previous_image`; written by CI), `backend.env` (secrets), `deploys.log` (one line per deploy event).
 - Commands: logs `sudo docker compose -p order-flow-backend -f backend/docker-compose.yml logs -f backend`; manual rollback: Actions > Deploy > Run workflow with an older commit SHA.
-- Changelog: `<date>: Added the backend service, deployed by GitHub Actions (dev environment) over SSH using a dedicated deploy key. See repo docs/cicd.md and ADRs 036, 037.`
+- Notes: deploys arrive through AWS SSM (agent `amazon-ssm-agent`, instance role with `AmazonSSMManagedInstanceCore`); the deploy job starts the instance if the power Lambda stopped it.
+- Changelog: `<date>: Attached SSM instance profile; added the backend service deployed by GitHub Actions (dev environment) via SSM. See repo docs/cicd.md and ADRs 036, 037, 038.`
 
-### 3. What a deploy does
-Copy `docker-compose.yml`, copy `deploy-backend.sh`, log in to GHCR with a one-run token, pull `order-flow-backend:<sha>`, `compose up -d`, wait up to 60 s for `/health`. On failure it redeploys the previous image and the job turns red; `deploys.log` shows what happened.
+### 4. What a deploy does
+Assume the AWS role, start the instance if it is stopped and wait for the SSM agent to be Online (up to about 6 minutes), send the compose file and `deploy-backend.sh` from the exact commit, log in to GHCR with a one-run token, pull `order-flow-backend:<sha>`, `compose up -d`, wait up to 60 s for `/health`. On failure it redeploys the previous image and the job turns red with the script's output in the log; `deploys.log` on the box has the history.
 
 ### Adding `production` later
-Create a `production` environment (required reviewers, its own `EC2_*` secrets for the production server), add `production` to the options in `deploy.yml`'s manual trigger, and run Deploy with a SHA that already ran on dev.
+Create a `production` environment (required reviewers, its own `AWS_ROLE_ARN` / `AWS_REGION` / `EC2_INSTANCE_ID` for the production server; re-run `setup.sh` with `production` as the third argument), add `production` to the options in `deploy.yml`'s manual trigger, and run Deploy with a SHA that already ran on dev.
 
 ### Not covered yet
 The frontend (running on this box today, built by hand per the server README) is not deployed by CI.

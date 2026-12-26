@@ -2,12 +2,14 @@ name: Deploy
 
 # Reusable deploy. Called automatically for the `dev` environment after an
 # image build (images.yml). Run by hand (Actions > Deploy > Run workflow) to
-# deploy any built commit SHA to any environment, e.g. to roll back or, later,
-# to release to `production` once that environment exists with a required reviewer.
+# deploy any built commit SHA, e.g. to roll back, or later to `production`
+# once that environment exists with a required reviewer.
 #
-# Per-environment secrets (Settings > Environments > <env>):
-#   EC2_HOST, EC2_USER, EC2_SSH_KEY   required
-#   EC2_KNOWN_HOSTS                   recommended (output of ssh-keyscan, pins the server identity)
+# How it reaches the server: GitHub OIDC -> a short-lived AWS role -> SSM Run
+# Command. No SSH, no open port 22, no stored AWS keys (ADR 038).
+#
+# Environment variables (Settings > Environments > <env> > Variables):
+#   AWS_ROLE_ARN, AWS_REGION, EC2_INSTANCE_ID
 on:
   workflow_call:
     inputs:
@@ -28,23 +30,25 @@ on:
 permissions:
   contents: read
   packages: read # lets the short-lived token pull the private image
+  id-token: write # lets the job ask GitHub for an OIDC token to assume the AWS role
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }} # approval rules and secrets come from here
+    environment: ${{ inputs.environment }} # approval rules and variables come from here
     concurrency:
       group: deploy-${{ inputs.environment }}
       cancel-in-progress: false
     env:
-      EC2_HOST: ${{ secrets.EC2_HOST }}
-      EC2_USER: ${{ secrets.EC2_USER }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
     steps:
       - name: Check the environment is configured
         id: cfg
         run: |
-          if [ -z "$EC2_HOST" ] || [ -z "$EC2_USER" ] || [ -z "${{ secrets.EC2_SSH_KEY != '' && 'x' || '' }}" ]; then
-            echo "::warning::Environment '${{ inputs.environment }}' has no EC2_HOST / EC2_USER / EC2_SSH_KEY secrets yet, skipping deploy."
+          if [ -z "$AWS_REGION" ] || [ -z "$INSTANCE_ID" ] || [ -z "$ROLE_ARN" ]; then
+            echo "::warning::Environment '${{ inputs.environment }}' has no AWS_ROLE_ARN / AWS_REGION / EC2_INSTANCE_ID variables yet, skipping deploy."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -55,20 +59,34 @@ jobs:
         with:
           ref: ${{ inputs.sha }}
 
-      - name: Set up SSH
+      - uses: aws-actions/configure-aws-credentials@v4
         if: steps.cfg.outputs.ready == 'true'
-        env:
-          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-deploy-${{ inputs.environment }}
+
+      - name: Start the instance if it is stopped, wait for SSM
+        if: steps.cfg.outputs.ready == 'true'
         run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
-          if [ -n "$KNOWN_HOSTS" ]; then
-            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          else
-            echo "::warning::EC2_KNOWN_HOSTS not set; trusting the host key on first contact. Add it to pin the server."
-            ssh-keyscan -T 10 "$EC2_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          set -euo pipefail
+          state() { aws ec2 describe-instances --instance-ids "$INSTANCE_ID" --query 'Reservations[0].Instances[0].State.Name' --output text; }
+          s="$(state)"
+          echo "instance state: $s"
+          if [ "$s" = "stopping" ]; then aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"; s=stopped; fi
+          if [ "$s" = "stopped" ]; then
+            echo "starting instance"
+            aws ec2 start-instances --instance-ids "$INSTANCE_ID" >/dev/null
           fi
+          aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+          # Running is not enough: wait until the SSM agent has checked in (up to ~6 min).
+          for i in $(seq 1 36); do
+            ping="$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$INSTANCE_ID" --query 'InstanceInformationList[0].PingStatus' --output text 2>/dev/null || true)"
+            [ "$ping" = "Online" ] && { echo "SSM agent online"; exit 0; }
+            echo "waiting for SSM agent (got: ${ping:-none})"; sleep 10
+          done
+          echo "::error::SSM agent never came online. Check the instance profile (AmazonSSMManagedInstanceCore) and outbound HTTPS."
+          exit 1
 
       - name: Deploy ${{ inputs.sha }} to ${{ inputs.environment }}
         if: steps.cfg.outputs.ready == 'true'
@@ -77,13 +95,32 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          SSH="ssh -i $HOME/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=15 $EC2_USER@$EC2_HOST"
-          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
-          IMAGE="ghcr.io/${OWNER}/order-flow-backend:${IMAGE_SHA}"
-          # 1. Ship the compose file (from this exact commit) to the server.
-          $SSH 'sudo mkdir -p /opt/order-flow/backend'
-          cat backend/docker-compose.yml | $SSH 'sudo tee /opt/order-flow/backend/docker-compose.yml >/dev/null'
-          # 2. Copy the deploy script from this exact commit and run it. The
-          #    short-lived token goes in on stdin, never on the command line.
-          scp -i "$HOME/.ssh/id_deploy" -o BatchMode=yes deploy/deploy-backend.sh "$EC2_USER@$EC2_HOST:/tmp/deploy-backend.sh"
-          printf 'GHCR_TOKEN=%s\n' "$GHCR_TOKEN" | $SSH "sudo bash /tmp/deploy-backend.sh '$IMAGE'; rc=\$?; rm -f /tmp/deploy-backend.sh; exit \$rc"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/order-flow-backend:${IMAGE_SHA}"
+          # Bundle the compose file and deploy script from this exact commit.
+          BUNDLE="$(tar -czf - -C . backend/docker-compose.yml deploy/deploy-backend.sh | base64 -w0)"
+          # The token is short-lived (it dies when this run ends) and read-only for packages.
+          # It is written to a file, not the command line, and the server script uses it for one login.
+          jq -n --arg b "$BUNDLE" --arg img "$IMAGE" --arg tok "$GHCR_TOKEN" '{
+            commands: [
+              "set -e",
+              "d=$(mktemp -d)",
+              "echo \($b) | base64 -d | tar -xzf - -C $d",
+              "mkdir -p /opt/order-flow/backend",
+              "install -m 644 $d/backend/docker-compose.yml /opt/order-flow/backend/docker-compose.yml",
+              "GHCR_TOKEN=\($tok) bash $d/deploy/deploy-backend.sh \($img); rc=$?; rm -rf $d; exit $rc"
+            ],
+            executionTimeout: ["600"]
+          }' > /tmp/params.json
+          CMD_ID="$(aws ssm send-command --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript --comment "deploy ${IMAGE_SHA:0:12} (${{ inputs.environment }})" \
+            --parameters file:///tmp/params.json --query Command.CommandId --output text)"
+          rm -f /tmp/params.json
+          echo "SSM command: $CMD_ID"
+          for i in $(seq 1 80); do
+            status="$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in Success|Failed|Cancelled|TimedOut) break ;; esac
+            sleep 5
+          done
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+            --query '{status:Status,out:StandardOutputContent,err:StandardErrorContent}' --output text | sed 's/\\n/\n/g'
+          [ "$status" = "Success" ] || { echo "::error::deploy ended with status $status"; exit 1; }

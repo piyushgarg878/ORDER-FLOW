@@ -1,0 +1,8 @@
+# 048. WhatsApp credentials per shop: encrypted business token, no new tables
+Status: Proposed · Date: 2026-12-26 · Builds on [012](012-secrets-handling.md), [019](019-multi-bot-model-and-account-tenant.md), [031](031-telegram-linking-token-first.md)
+## Context
+Per shop we hold: `phone_number_id` (send and route), `waba_id` (templates, subscribing webhooks), the display number, and a business token. Telegram stores `external_id`, `display_name` and an encrypted token in `bot_channels`.
+## Decision
+Reuse `bot_channels` with `channel='whatsapp'`: `external_id` = `phone_number_id` (already unique per channel), `display_name` = verified phone number, `token_enc` = business token in the existing AES-256-GCM vault. `waba_id` goes in a new nullable `meta jsonb` column (migration 0002), so no WhatsApp-only table exists. `webhook_secret_hash` is unused for WhatsApp (verification is the app signature, ADR 047), so the column becomes nullable. Link steps reuse waiting, created, webhook_set, live: `waiting` (Signup opened), `created` (code exchanged, token stored), `webhook_set` (our app subscribed to the shop's account, number registered), `live` (first inbound message or successful test send). Unlinking calls Meta to unsubscribe our app and deletes the token row.
+## Reason and trade-offs
+One credential model for all channels; the dashboard's channel list stays generic. Token lifetime and refresh rules for Embedded Signup business tokens must be confirmed in the spike (phase 2 of ADR 050); the design assumes they are long-lived and that a 401 from Meta marks the channel `needs_reconnect` rather than retrying. We never log tokens, the code or the app secret.

@@ -9,4 +9,4 @@ The backend sends each customer message to n8n at `/webhook/orderflow-inbound`, 
 ## Decision
 Option 3: tasks `n8n-import` (import the versioned workflow file, activate it, restart n8n, probe the webhook) and `n8n-status` (list workflows, probe the path). The workflow carries a fixed `id`, so re-running updates it in place. The probe sends an unsigned empty request and prints only the HTTP code: 404 means inactive, anything else means the workflow answered.
 ## Consequences
-Workflow changes go through a PR and are applied by one workflow run; the file in git is the source of truth. A restart briefly interrupts n8n (the backend retries events, ADR 028). Activation through the CLI needs a restart on n8n 1.x. The CLI command names changed between n8n releases, so the task tries both forms; if neither applies, the output says so.
+Workflow changes go through a PR and are applied by one workflow run; the file in git is the source of truth. A restart briefly interrupts n8n (the backend retries events, ADR 028). Activation through the CLI needs a restart on n8n 1.x. The task uses `publish:workflow` (the older `update:workflow --active=true` is deprecated).

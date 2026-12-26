@@ -149,8 +149,8 @@ n8n_probe() {
 task_n8n_status() {
   local c; c="$(docker ps -q --filter name=n8n | head -1)"
   [ -n "$c" ] || { echo "no running n8n container"; return 1; }
-  echo "== workflows (id|name)"; docker exec "$c" n8n list:workflow 2>&1 | grep -v -i 'deprecat\|warn' | sed 's/^/  /'
-  echo "== active workflow ids"; docker exec "$c" n8n list:workflow --active=true 2>&1 | grep -v -i 'deprecat\|warn' | sed 's/^/  /' || true
+  echo "== workflows (id|name)"; docker exec "$c" n8n list:workflow 2>&1 | grep -v 'license SDK' | sed 's/^/  /'
+  echo "== active workflow ids"; docker exec "$c" n8n list:workflow --active=true 2>&1 | grep -v 'license SDK' | sed 's/^/  /' || true
   n8n_probe
 }
 
@@ -161,11 +161,10 @@ task_n8n_import() {
   [ -f "$f" ] || { echo "workflow file missing in bundle"; return 1; }
   grep -q 'ORDERFLOW_HMAC_SECRET' "$BASE/docker-compose.yml" || { echo "run n8n-env first"; return 1; }
   docker cp "$f" "$c:/tmp/orderflow-workflow.json"
-  docker exec "$c" n8n import:workflow --input=/tmp/orderflow-workflow.json 2>&1 | sed 's/^/  import: /'
-  # n8n 1.x: update:workflow --active=true; newer releases: publish:workflow. Try both, one will apply.
-  docker exec "$c" n8n publish:workflow --id="$N8N_WF_ID" 2>&1 | sed 's/^/  publish: /' || true
-  docker exec "$c" n8n update:workflow --id="$N8N_WF_ID" --active=true 2>&1 | sed 's/^/  activate: /' || true
-  docker exec "$c" rm -f /tmp/orderflow-workflow.json
+  docker exec "$c" n8n import:workflow --input=/tmp/orderflow-workflow.json 2>&1 | grep -v 'license SDK' | sed 's/^/  import: /'
+  # publish:workflow replaces the deprecated update:workflow --active=true.
+  docker exec "$c" n8n publish:workflow --id="$N8N_WF_ID" 2>&1 | grep -v 'license SDK' | sed 's/^/  publish: /'
+  docker exec -u root "$c" rm -f /tmp/orderflow-workflow.json || true
   # Activation by CLI only takes effect after a restart.
   cd "$BASE" && docker compose restart n8n
   sleep 25; echo "n8n health: $(code http://127.0.0.1:5678/healthz)"

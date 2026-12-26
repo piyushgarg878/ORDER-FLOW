@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Small, named, repeatable server tasks, run as root through SSM by .github/workflows/server-ops.yml.
+#   status        read-only health picture (no secrets)
+#   tunnel-route  publish api.eightbytes.space through the Cloudflare tunnel -> localhost:8080
+#   n8n-env       pass the HMAC secret and the two code-node settings into the n8n container, restart n8n
+# Every change keeps a timestamped backup, validates before applying, and is safe to run twice.
+set -euo pipefail
+
+BASE=/opt/order-flow
+TASK="${1:?task}"
+ts() { date -u +%Y%m%dT%H%M%SZ; }
+
+code() { curl -s -o /dev/null -m 8 -w '%{http_code}' "$1" 2>/dev/null || echo "---"; }
+
+task_status() {
+  echo "== containers"; docker ps --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+  echo "== tunnel service"; systemctl is-active cloudflared-order-flow || true
+  echo "== local health (HTTP status)"
+  echo "backend  127.0.0.1:8080/health  $(code http://127.0.0.1:8080/health)"
+  echo "n8n      127.0.0.1:5678/healthz $(code http://127.0.0.1:5678/healthz)"
+  echo "frontend 127.0.0.1:3000/        $(code http://127.0.0.1:3000/)"
+  echo "== public (via Cloudflare)"
+  for u in https://agentflow.eightbytes.space/ https://n8n.eightbytes.space/healthz https://api.eightbytes.space/health; do echo "$u  $(code "$u")"; done
+  echo "== tunnel ingress hostnames"; grep -E 'hostname:|service:' "$BASE/cloudflared/config.yml" | sed 's/^ *//' | paste -sd' ' | sed 's/- hostname/\n- hostname/g'
+  echo "== frontend image/mode"; docker inspect --format '{{.Name}} created {{.Created}}' "$(docker ps -q --filter name=frontend | head -1)" 2>/dev/null || echo "no frontend container"
+  echo "== n8n env passthrough present?"; grep -c 'ORDERFLOW_HMAC_SECRET' "$BASE/docker-compose.yml" || true
+  echo "== resources"; free -m | sed -n '1,2p'; df -h / | tail -1
+  echo "== last deploys"; tail -n 4 "$BASE/deploys.log" 2>/dev/null || echo "none"
+}
+
+task_tunnel_route() {
+  local cfg="$BASE/cloudflared/config.yml" host=api.eightbytes.space
+  if grep -q "hostname: $host" "$cfg"; then echo "ingress for $host already present"; else
+    cp -p "$cfg" "$cfg.bak.$(ts)"
+    python3 - "$cfg" "$host" <<'PY'
+import sys
+p, host = sys.argv[1], sys.argv[2]
+lines = open(p).read().split("\n")
+out, done = [], False
+for l in lines:
+    if not done and l.strip().startswith("- service: http_status:404"):
+        out += [f"  - hostname: {host}", "    service: http://localhost:8080"]; done = True
+    out.append(l)
+if not done: sys.exit("no catch-all 404 rule found; edit by hand")
+open(p, "w").write("\n".join(out))
+PY
+    cloudflared tunnel --config "$cfg" ingress validate
+    echo "ingress added"
+  fi
+  # DNS route needs the login cert of the user who ran `cloudflared tunnel login`.
+  sudo -u ec2-user -H cloudflared tunnel route dns order-flow "$host" 2>&1 | sed 's/^/dns: /' || true
+  systemctl restart cloudflared-order-flow; sleep 5; systemctl is-active cloudflared-order-flow
+}
+
+task_n8n_env() {
+  local f="$BASE/docker-compose.yml"
+  if grep -q 'ORDERFLOW_HMAC_SECRET' "$f"; then echo "compose already passes ORDERFLOW_HMAC_SECRET"; else
+    grep -q '^ORDERFLOW_HMAC_SECRET=.' "$BASE/.env" || { echo "ORDERFLOW_HMAC_SECRET missing in .env: run Configure server env first"; exit 1; }
+    cp -p "$f" "$f.bak.$(ts)"
+    python3 - "$f" <<'PY'
+import sys
+p = sys.argv[1]
+lines = open(p).read().split("\n")
+out, done = [], False
+for l in lines:
+    out.append(l)
+    if not done and l.strip() == "- N8N_PORT=5678":
+        ind = l[: len(l) - len(l.lstrip())]
+        out += [ind + "- ORDERFLOW_HMAC_SECRET=${ORDERFLOW_HMAC_SECRET}",
+                ind + "- N8N_BLOCK_ENV_ACCESS_IN_NODE=false",
+                ind + "- NODE_FUNCTION_ALLOW_BUILTIN=crypto"]; done = True
+if not done: sys.exit("anchor '- N8N_PORT=5678' not found in the n8n service; edit by hand")
+open(p, "w").write("\n".join(out))
+PY
+  fi
+  cd "$BASE"
+  docker compose config -q && echo "compose file valid"
+  docker compose up -d n8n
+  sleep 15; echo "n8n health: $(code http://127.0.0.1:5678/healthz)"
+}
+
+case "$TASK" in
+  status) task_status ;;
+  tunnel-route) task_tunnel_route ;;
+  n8n-env) task_n8n_env ;;
+  *) echo "unknown task: $TASK"; exit 2 ;;
+esac

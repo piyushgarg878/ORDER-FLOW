@@ -108,3 +108,14 @@ Create a `production` environment (required reviewers, its own `AWS_ROLE_ARN` / 
 
 ### Not covered yet
 The frontend (running on this box today, built by hand per the server README) is not deployed by CI.
+
+## Server ops (manual tasks)
+Actions > Server ops > Run workflow, pick `dev` and a task (ADR 041). All run through OIDC + SSM, print no secrets, keep timestamped backups of any file they change, and are safe to run twice.
+
+| Task | What it does |
+|---|---|
+| `status` | Read-only: containers, tunnel service, local and public health codes, tunnel hostnames, memory/disk, last deploys |
+| `tunnel-route` | Adds `api.eightbytes.space` to `cloudflared/config.yml` (validated), creates the DNS route, restarts the tunnel |
+| `n8n-env` | Adds `ORDERFLOW_HMAC_SECRET`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, `NODE_FUNCTION_ALLOW_BUILTIN=crypto` to the n8n service in `docker-compose.yml`, validates, restarts n8n (needs `ORDERFLOW_HMAC_SECRET` in `.env`; run Configure server env first) |
+
+Changelog lines for the server README (use the date of the run): `tunnel-route`: "Published api.eightbytes.space (tunnel -> localhost:8080) via the Server ops workflow"; `n8n-env`: "n8n now receives ORDERFLOW_HMAC_SECRET, N8N_BLOCK_ENV_ACCESS_IN_NODE=false, NODE_FUNCTION_ALLOW_BUILTIN=crypto".

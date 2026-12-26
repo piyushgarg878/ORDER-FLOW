@@ -79,3 +79,4 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [071](071-parse-storage-metadata-and-retention.md) | Every parse is stored with metadata; raw text kept 90 days | Accepted |
 | [072](072-openrouter-as-model-provider.md) | OpenRouter as the model provider | Accepted |
 | [073](073-intake-parses-review-api-and-live-eval.md) | Review API for parses and a live evaluation task | Accepted |
+| [074](074-manual-server-power-workflow.md) | Manual start/stop workflow for the dev server | Accepted |

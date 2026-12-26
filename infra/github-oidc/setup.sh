@@ -39,6 +39,7 @@ cat > "$tmp/policy.json" <<JSON
 {"Version":"2012-10-17","Statement":[
  {"Sid":"ReadOnlyLookups","Effect":"Allow","Action":["ec2:DescribeInstances","ssm:DescribeInstanceInformation","ssm:GetCommandInvocation","ssm:ListCommandInvocations"],"Resource":"*"},
  {"Sid":"StartThisInstance","Effect":"Allow","Action":"ec2:StartInstances","Resource":"arn:aws:ec2:${REGION}:${ACCOUNT}:instance/${INSTANCE_ID}"},
+ {"Sid":"StopThisInstance","Effect":"Allow","Action":"ec2:StopInstances","Resource":"arn:aws:ec2:${REGION}:${ACCOUNT}:instance/${INSTANCE_ID}"},
  {"Sid":"TempSecretHandoff","Effect":"Allow","Action":["ssm:PutParameter","ssm:DeleteParameter"],"Resource":"arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/order-flow/${GH_ENV}/tmp/*"},
  {"Sid":"RunShellOnThisInstance","Effect":"Allow","Action":"ssm:SendCommand","Resource":["arn:aws:ssm:${REGION}::document/AWS-RunShellScript","arn:aws:ec2:${REGION}:${ACCOUNT}:instance/${INSTANCE_ID}"]}]}
 JSON

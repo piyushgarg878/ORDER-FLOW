@@ -7,7 +7,7 @@
 #   login-probe   send a bogus login to the backend, the frontend proxy and the public URL; prints HTTP codes only
 #   retire-old-frontend  remove the on-box-build `frontend` service from the main compose file (CI deploys it now)
 #   n8n-env       pass the HMAC secret and the two code-node settings into the n8n container, restart n8n
-#   n8n-import    import backend/n8n/echo-workflow.json into n8n, activate it, restart n8n, probe the webhook
+#   n8n-import    import backend/n8n/order-intake-workflow.json into n8n, activate it, retire the old echo workflow, restart n8n, probe the webhook
 #   n8n-status    list n8n workflows and probe the inbound webhook path (HTTP codes only)
 # Every change keeps a timestamped backup, validates before applying, and is safe to run twice.
 set -euo pipefail
@@ -137,7 +137,8 @@ PY
   sleep 15; echo "n8n health: $(code http://127.0.0.1:5678/healthz)"
 }
 
-N8N_WF_ID=orderflowEcho01
+N8N_WF_ID=orderflowInbound01
+N8N_OLD_WF_ID=orderflowEcho01   # retired by ADR 060: it listens on the same path
 N8N_HOOK=http://127.0.0.1:5678/webhook/orderflow-inbound
 
 n8n_probe() {
@@ -155,13 +156,15 @@ task_n8n_status() {
 }
 
 task_n8n_import() {
-  local c f="$ROOT/backend/n8n/echo-workflow.json"
+  local c f="$ROOT/backend/n8n/order-intake-workflow.json"
   c="$(docker ps -q --filter name=n8n | head -1)"
   [ -n "$c" ] || { echo "no running n8n container"; return 1; }
   [ -f "$f" ] || { echo "workflow file missing in bundle"; return 1; }
   grep -q 'ORDERFLOW_HMAC_SECRET' "$BASE/docker-compose.yml" || { echo "run n8n-env first"; return 1; }
   docker cp "$f" "$c:/tmp/orderflow-workflow.json"
   docker exec "$c" n8n import:workflow --input=/tmp/orderflow-workflow.json 2>&1 | grep -v 'license SDK' | sed 's/^/  import: /'
+  # The old echo workflow listens on the same path; deactivate it so only one answers (ADR 060).
+  docker exec "$c" n8n unpublish:workflow --id="$N8N_OLD_WF_ID" 2>&1 | grep -v 'license SDK' | sed 's/^/  retire-old: /' || true
   # publish:workflow replaces the deprecated update:workflow --active=true.
   docker exec "$c" n8n publish:workflow --id="$N8N_WF_ID" 2>&1 | grep -v 'license SDK' | sed 's/^/  publish: /'
   docker exec -u root "$c" rm -f /tmp/orderflow-workflow.json || true

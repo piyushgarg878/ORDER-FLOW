@@ -43,7 +43,7 @@ Backend to n8n: `POST N8N_WEBHOOK_URL` with headers `X-OrderFlow-Timestamp` and 
    "sender":{"id":"77","name":"Ravi","username":null},"kind":"text","text":"2 kg rice","media":null,"sent_at":"2023-11-14T22:13:20Z"}}
 ```
 
-n8n answers 2xx. If the body is `{"reply":{"text":"..."}}` the backend relays it to the customer. Otherwise n8n can reply later with `POST /internal/send` `{"bot_id","conversation_id","text"}` signed the same way. Delivery is at-least-once: make workflows idempotent on `event_id`. A ready example is in [`n8n/echo-workflow.json`](n8n/echo-workflow.json) (see [`n8n/README.md`](n8n/README.md)).
+n8n answers 2xx. If the body is `{"reply":{"text":"..."}}` the backend relays it to the customer. Otherwise n8n can reply later with `POST /internal/send` `{"bot_id","conversation_id","text"}` signed the same way. Delivery is at-least-once: make workflows idempotent on `event_id`. The real workflow is [`n8n/order-intake-workflow.json`](n8n/order-intake-workflow.json) (see [`n8n/README.md`](n8n/README.md) and [docs/order-intake.md](../docs/order-intake.md)). n8n also calls `POST /internal/context`, `/internal/orders`, `/internal/orders/decide` and `/internal/owner/claim`, signed the same way.
 
 ## Web chat widget
 
@@ -67,7 +67,7 @@ cargo test                                                        # unit tests
 TEST_DATABASE_URL=postgres://user:pw@localhost/test cargo test    # plus end-to-end
 ```
 
-The end-to-end test (`tests/e2e.rs`) uses a real Postgres with fake Telegram and n8n servers and covers login, CSRF origin check, tenant isolation, linking (including duplicate bot), webhook auth, dedupe, signed dispatch, reply relay, `/internal/send` and logout. It truncates the `accounts` table, so point it at a throwaway database.
+The end-to-end test (`tests/e2e.rs`) uses a real Postgres with fake Telegram and n8n servers and covers login, CSRF origin check, tenant isolation, linking (including duplicate bot), webhook auth, dedupe, signed dispatch, reply relay, `/internal/send` and logout. `tests/orders.rs` covers the order API (catalog scoping, idempotency, catalog-priced totals, pairing, owner-only single decisions). It truncates the `accounts` table, so point it at a throwaway database.
 
 ## Deploy
 

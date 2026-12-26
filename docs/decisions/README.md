@@ -64,3 +64,8 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [054](054-anonymous-visitor-sessions.md) | Anonymous visitors: opaque hashed session token scoped to the shop | Accepted |
 | [055](055-web-chat-abuse-protection.md) | Abuse protection for the public chat endpoints | Accepted |
 | [056](056-widget-served-by-backend-no-build.md) | Widget is one dependency-free script served by the backend | Accepted |
+| [059](059-order-data-lives-in-backend-n8n-uses-signed-api.md) | Order data lives in the backend; n8n uses the signed internal API | Accepted |
+| [060](060-workflow-logic-as-tested-js-built-into-workflow-json.md) | Workflow logic is tested JS built into the workflow JSON | Accepted |
+| [061](061-llm-proposes-code-commits-for-orders.md) | Parser proposes, code prices and commits; rule-based parser first | Accepted |
+| [062](062-owner-confirmation-via-paired-chat.md) | Owner confirms from a chat paired with a one-time code | Accepted |
+| [063](063-order-idempotency-and-failure-handling.md) | Order idempotency and failure handling | Accepted |

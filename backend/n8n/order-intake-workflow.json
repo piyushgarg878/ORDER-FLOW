@@ -1,0 +1,105 @@
+{
+  "id": "orderflowInbound01",
+  "name": "ORDER-FLOW order intake",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "orderflow-inbound",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "n1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "orderflow-inbound"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verify the backend's HMAC signature and freshness (ADR 028). Nothing runs before this passes.\nconst crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers;\nconst ts = headers['x-orderflow-timestamp'];\nconst sig = headers['x-orderflow-signature'] || '';\nconst raw = item.binary && item.binary.data\n  ? Buffer.from(item.binary.data.data, 'base64').toString('utf8')\n  : JSON.stringify(item.json.body);\nconst expected = 'sha256=' + crypto.createHmac('sha256', $env.ORDERFLOW_HMAC_SECRET).update(ts + '.' + raw).digest('hex');\nconst ok = sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));\nconst fresh = Math.abs(Date.now() / 1000 - Number(ts)) < 300;\nif (!ok || !fresh) throw new Error('invalid signature');\nreturn [{ json: { envelope: item.json.body } }];"
+      },
+      "id": "n2",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Built from backend/n8n/src by backend/n8n/build.mjs. Edit the sources, not this node.\nconst crypto = require('crypto');\nconst __mods = {};\nconst __req = (n) => (n.startsWith('./') ? __mods[n] : require(n));\n__mods['./parse.js'] = (function (require, module) {\n// Order text -> proposed lines. Pure functions, no I/O (ADR 060).\n// It only PROPOSES {product_id, qty_milli}; the backend prices and validates.\n// An LLM parser can replace parseOrder() later without touching anything else.\n\nconst UNIT_ALIASES = {\n  kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg',\n  g: 'g', gm: 'g', gms: 'g', gram: 'g', grams: 'g', gr: 'g',\n  l: 'l', lt: 'l', ltr: 'l', ltrs: 'l', litre: 'l', litres: 'l', liter: 'l', liters: 'l',\n  ml: 'ml',\n  pc: 'pc', pcs: 'pc', piece: 'pc', pieces: 'pc', nos: 'pc',\n  packet: 'packet', packets: 'packet', pkt: 'packet', pkts: 'packet', pack: 'packet', packs: 'packet',\n  dozen: 'dozen', dz: 'dozen',\n};\nconst NUMBER_WORDS = {\n  ek: 1, one: 1, do: 2, two: 2, teen: 3, three: 3, char: 4, four: 4, paanch: 5, panch: 5, five: 5,\n  chhe: 6, six: 6, saat: 7, seven: 7, aath: 8, eight: 8, nau: 9, nine: 9, das: 10, ten: 10,\n  half: 0.5, aadha: 0.5, adha: 0.5, dedh: 1.5, dhai: 2.5, paav: 0.25, quarter: 0.25,\n};\nconst FILLER = new Set((\n  'please pls plz chahiye chahiya chahie de dena dedo dijiye mujhe mereko mujhko i want need order ' +\n  'send bhej bhejo bhejna of ka ki ke hai the a an some also and aur n with ko hello hi hey bhai bhaiya ' +\n  'sir madam ji'\n).split(' '));\nconst MAX_QTY = 100000;\n\nfunction normalize(s) {\n  return String(s).toLowerCase().replace(/[₹]/g, ' ').replace(/[^a-z0-9./\\s]/g, ' ').replace(/\\s+/g, ' ').trim();\n}\n\nfunction toNumber(tok) {\n  if (/^\\d+(\\.\\d+)?$/.test(tok)) return parseFloat(tok);\n  const f = /^(\\d+)\\/(\\d+)$/.exec(tok);\n  if (f && Number(f[2]) > 0) return Number(f[1]) / Number(f[2]);\n  return null;\n}\n\nfunction canonUnit(tok, productUnits) {\n  if (UNIT_ALIASES[tok]) return UNIT_ALIASES[tok];\n  if (productUnits.has(tok)) return tok;\n  const singular = tok.replace(/(es|s)$/, '');\n  return productUnits.has(singular) ? singular : null;\n}\n\n// Split one segment into {qty, unit, qtyAfterName, nameTokens} groups.\nfunction groupTokens(tokens, productUnits) {\n  const groups = [];\n  let g = null;\n  const fresh = () => ({ qty: null, unit: null, qtyAfterName: false, nameTokens: [] });\n  const flush = () => { if (g && (g.nameTokens.length || g.qty !== null)) groups.push(g); g = null; };\n  for (const tok of tokens) {\n    g = g || fresh();\n    const num = toNumber(tok);\n    const word = Object.prototype.hasOwnProperty.call(NUMBER_WORDS, tok) ? NUMBER_WORDS[tok] : null;\n    const unit = canonUnit(tok, productUnits);\n    if (num !== null) {\n      if (g.qty !== null && g.nameTokens.length) { flush(); g = fresh(); }\n      if (g.qty === null) { g.qty = num; g.qtyAfterName = g.nameTokens.length > 0; }\n    } else if (unit && g.qty !== null && g.unit === null && (g.nameTokens.length === 0 || g.qtyAfterName)) {\n      g.unit = unit;\n    } else if (word !== null && g.qty === null && g.nameTokens.length === 0) {\n      g.qty = word; // \"dedh kilo atta\"\n    } else if (FILLER.has(tok)) {\n      continue;\n    } else {\n      if (g.qty !== null && g.qtyAfterName && g.nameTokens.length) { flush(); g = fresh(); }\n      g.nameTokens.push(tok);\n    }\n  }\n  flush();\n  return groups;\n}\n\nfunction editDistance(a, b) {\n  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);\n  for (let j = 1; j <= b.length; j++) dp[0][j] = j;\n  for (let i = 1; i <= a.length; i++)\n    for (let j = 1; j <= b.length; j++)\n      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n  return dp[a.length][b.length];\n}\n\nfunction tokenClose(a, b) {\n  if (a === b) return true;\n  if (a.length < 4 || b.length < 4) return false;\n  return editDistance(a, b) <= (Math.max(a.length, b.length) >= 7 ? 2 : 1);\n}\n\n// Score a candidate name against one product name; 0 = no match.\nfunction score(cand, name) {\n  const a = cand.join(' '), b = name.join(' ');\n  if (a === b) return 100;\n  const bs = new Set(name), as = new Set(cand);\n  if (cand.every((t) => bs.has(t))) return 80;       // \"atta\" -> \"aashirvaad atta\"\n  if (name.every((t) => as.has(t))) return 70;       // \"atta loose please\" -> \"atta\"\n  if (cand.every((t) => name.some((n) => tokenClose(t, n)))) return 60; // typo\n  return 0;\n}\n\nfunction matchProduct(nameTokens, products) {\n  const cand = nameTokens;\n  const scored = [];\n  for (const p of products) {\n    const names = [p.name, ...(p.aliases || [])].map((n) => normalize(n).split(' ').filter(Boolean));\n    const best = Math.max(0, ...names.map((n) => score(cand, n)));\n    if (best > 0) scored.push({ p, best });\n  }\n  scored.sort((x, y) => y.best - x.best);\n  if (!scored.length) return { none: true };\n  const top = scored.filter((s) => s.best === scored[0].best);\n  if (top.length > 1) return { ambiguous: top.map((s) => s.p) };\n  return { product: scored[0].p };\n}\n\nfunction convert(qty, userUnit, productUnit) {\n  if (!userUnit || userUnit === productUnit) return qty;\n  const table = { 'g>kg': 0.001, 'kg>g': 1000, 'ml>l': 0.001, 'l>ml': 1000, 'dozen>pc': 12 };\n  const f = table[userUnit + '>' + productUnit];\n  return f === undefined ? null : qty * f;\n}\n\n/** @returns {{lines: {product: object, qty_milli: number}[], problems: {text: string, reason: string, options?: string[]}[]}} */\nfunction parseOrder(text, products) {\n  const productUnits = new Set(products.map((p) => normalize(p.unit)));\n  const segments = String(text).split(/[,;\\n+&]|\\band\\b|\\baur\\b/i);\n  const lines = [], problems = [];\n  const byProduct = new Map();\n  for (const seg of segments) {\n    const tokens = normalize(seg).split(' ').filter(Boolean);\n    if (!tokens.length) continue;\n    for (const g of groupTokens(tokens, productUnits)) {\n      const label = [g.qty !== null ? String(g.qty) : '', g.unit || '', g.nameTokens.join(' ')].filter(Boolean).join(' ');\n      if (!g.nameTokens.length) { problems.push({ text: label, reason: 'no_name' }); continue; }\n      const m = matchProduct(g.nameTokens, products);\n      if (m.none) { problems.push({ text: g.nameTokens.join(' '), reason: 'unknown' }); continue; }\n      if (m.ambiguous) { problems.push({ text: g.nameTokens.join(' '), reason: 'ambiguous', options: m.ambiguous.map((p) => p.name) }); continue; }\n      const raw = g.qty === null ? 1 : g.qty;\n      const qty = convert(raw, g.unit, normalize(m.product.unit));\n      if (qty === null) { problems.push({ text: label, reason: 'unit', options: [m.product.name + ' (' + m.product.unit + ')'] }); continue; }\n      if (!(qty > 0) || qty > MAX_QTY) { problems.push({ text: label, reason: 'quantity' }); continue; }\n      const milli = Math.round(qty * 1000);\n      if (milli < 1) { problems.push({ text: label, reason: 'quantity' }); continue; }\n      const prev = byProduct.get(m.product.id);\n      if (prev) prev.qty_milli += milli;\n      else { const l = { product: m.product, qty_milli: milli }; byProduct.set(m.product.id, l); lines.push(l); }\n    }\n  }\n  return { lines, problems };\n}\n\nmodule.exports = { parseOrder, normalize };\n\nreturn module.exports;\n})(__req, { exports: {} });\n__mods['./handler.js'] = (function (require, module) {\n// Message handling logic (ADR 060, 061). Channel-agnostic: the only things it\n// knows about a channel are the strings `channel` and `conversation_id`, which\n// it passes back to the backend. All I/O goes through the injected `api`.\n// api = { context, createOrder, decide, claim, send }  (see api.js)\n\nconst { parseOrder } = require('./parse.js');\n\nconst MAX_TEXT = 500;\nconst CHANNEL_LABEL = { telegram: 'Telegram', web: 'Web chat' };\n\nfunction money(minor, currency) {\n  const sym = currency === 'INR' ? '₹' : currency + ' ';\n  const v = minor / 100;\n  return sym + (minor % 100 === 0 ? String(v) : v.toFixed(2));\n}\nfunction qtyText(milli, unit) {\n  const q = String(Math.round(milli) / 1000);\n  return q + ' ' + unit;\n}\nfunction lineText(l, currency) {\n  return qtyText(l.qty_milli, l.unit) + ' ' + l.name + ' - ' + money(l.line_minor, currency);\n}\n\nfunction menuText(ctx) {\n  const rows = ctx.products.slice(0, 30).map((p) => '- ' + p.name + ' ' + money(p.price_minor, ctx.currency) + '/' + p.unit);\n  const more = ctx.products.length > 30 ? '\\n...and ' + (ctx.products.length - 30) + ' more' : '';\n  if (!rows.length) return 'Welcome to ' + ctx.shop + '! The shop has not added products yet. Please check back soon.';\n  return 'Welcome to ' + ctx.shop + '! Send your order like \"2 atta, 1 doodh\".\\n\\nAvailable:\\n' + rows.join('\\n') + more;\n}\n\nfunction problemText(p) {\n  if (p.reason === 'ambiguous') return '\"' + p.text + '\" matches more than one item (' + p.options.join(', ') + ')';\n  if (p.reason === 'unit') return '\"' + p.text + '\": this item is sold by ' + p.options[0].replace(/^.*\\((.*)\\)$/, '$1');\n  if (p.reason === 'quantity') return '\"' + p.text + '\": quantity looks wrong';\n  if (p.reason === 'no_name') return '\"' + p.text + '\": which item?';\n  return '\"' + p.text + '\" is not on the list';\n}\n\nconst YES = /^\\/?(yes|y|confirm|ok|accept|haan|han)\\s+#?(\\d+)$/;\nconst NO = /^\\/?(no|n|reject|cancel|decline|nahi|nahin)\\s+#?(\\d+)$/;\n\nasync function handle(envelope, api) {\n  const m = envelope.message;\n  const channel = envelope.channel;\n  const conv = m.conversation_id;\n  const who = (m.sender && (m.sender.name || m.sender.username)) || null;\n  const reply = (text) => ({ reply: { text } });\n\n  if (m.kind !== 'text' || !m.text) {\n    return reply('Please type your order as a text message, for example \"2 atta, 1 doodh\". Voice orders are coming soon.');\n  }\n  const text = m.text.trim();\n  if (text.length > MAX_TEXT) return reply('That message is too long. Please send a shorter order (under ' + MAX_TEXT + ' characters).');\n  const lower = text.toLowerCase();\n\n  // Pairing works for anyone holding a valid code, before the role lookup.\n  const claim = /^\\/owner\\s+([a-z0-9]{6,12})$/i.exec(text);\n  if (claim) {\n    const r = await api.claim({ bot_id: envelope.bot_id, channel, conversation_id: conv, name: who, code: claim[1] });\n    return reply(r.ok\n      ? 'Done. This chat will now receive new orders and can confirm them. Reply \"yes 12\" or \"no 12\" to decide order 12.'\n      : 'That code is invalid or expired. Create a new one in the dashboard.');\n  }\n\n  const ctx = await api.context({ bot_id: envelope.bot_id, channel, conversation_id: conv });\n\n  if (ctx.role === 'owner') {\n    const y = YES.exec(lower), n = NO.exec(lower);\n    if (y || n) {\n      const number = Number((y || n)[2]);\n      const r = await api.decide({ bot_id: envelope.bot_id, number, decision: y ? 'confirm' : 'reject', channel, conversation_id: conv });\n      const o = r.order;\n      if (!r.changed) return reply('Order #' + o.number + ' was already ' + (o.status === 'confirmed' ? 'confirmed' : 'rejected') + '. No change made.');\n      const note = y\n        ? 'Your order #' + o.number + ' is confirmed. Total ' + money(o.total_minor, o.currency) + '. Thank you!'\n        : 'Sorry, ' + ctx.shop + ' could not accept order #' + o.number + '. Please contact the shop or send a new order.';\n      let notified = true;\n      try { await api.send({ bot_id: envelope.bot_id, channel: o.channel, conversation_id: o.conversation_id, text: note }); } catch (e) { notified = false; }\n      return reply('Order #' + o.number + (y ? ' confirmed.' : ' rejected.') + (notified ? ' The customer was told.' : ' I could not reach the customer, please contact them.'));\n    }\n    const ordered = /^\\/?order\\s+(.+)$/is.exec(text);\n    if (!ordered) {\n      return reply('Owner commands: \"yes 12\" to confirm order 12, \"no 12\" to reject it. To test an order yourself, send \"order 2 atta\".');\n    }\n    return placeOrder(ordered[1], envelope, ctx, api, who, channel, conv);\n  }\n\n  if (/^\\/?(start|menu|help|hi|hello|hey|namaste)$/.test(lower)) return reply(menuText(ctx));\n  return placeOrder(text, envelope, ctx, api, who, channel, conv);\n}\n\nasync function placeOrder(text, envelope, ctx, api, who, channel, conv) {\n  const reply = (t) => ({ reply: { text: t } });\n  if (!ctx.products.length) return reply(menuText(ctx));\n  const { lines, problems } = parseOrder(text, ctx.products);\n  if (problems.length || !lines.length) {\n    const head = problems.length\n      ? 'I could not place that order yet:\\n' + problems.map((p) => '- ' + problemText(p)).join('\\n')\n      : 'I could not find any items in that message.';\n    return reply(head + '\\n\\nPlease send the whole order again, for example \"2 atta, 1 doodh\". Send \"menu\" to see what is available.');\n  }\n  const r = await api.createOrder({\n    bot_id: envelope.bot_id,\n    event_id: String(envelope.event_id),\n    channel,\n    conversation_id: conv,\n    customer_name: who,\n    items: lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qty_milli })),\n  });\n  const o = r.order;\n  const body = o.items.map((l) => '- ' + lineText(l, o.currency)).join('\\n');\n  // A retried event gets the same order back; re-notifying owners may duplicate\n  // a message but can never lose one (at-least-once, ADR 028).\n  const note = 'New order #' + o.number + ' from ' + (who || 'a customer') + ' (' + (CHANNEL_LABEL[channel] || channel) + ')\\n' +\n    body + '\\nTotal ' + money(o.total_minor, o.currency) + '\\n\\nReply \"yes ' + o.number + '\" to confirm or \"no ' + o.number + '\" to reject.';\n  for (const ow of r.owners) {\n    if (ow.channel === channel && ow.conversation_id === conv) continue; // owner testing from their own chat\n    await api.send({ bot_id: envelope.bot_id, channel: ow.channel, conversation_id: ow.conversation_id, text: note });\n  }\n  const waiting = r.owners.length ? 'Waiting for the shop to confirm.' : 'The shop will review it soon.';\n  const self = r.owners.some((ow) => ow.channel === channel && ow.conversation_id === conv)\n    ? '\\n\\n' + 'You are an owner of this shop: reply \"yes ' + o.number + '\" to confirm it.' : '';\n  return reply('Order #' + o.number + ' received:\\n' + body + '\\nTotal ' + money(o.total_minor, o.currency) + '\\n' + waiting + self);\n}\n\nmodule.exports = { handle, money };\n\nreturn module.exports;\n})(__req, { exports: {} });\n__mods['./api.js'] = (function (require, module) {\n// Signed calls from n8n to the backend (ADR 022, 028, 061). `http` is\n// this.helpers.httpRequest inside n8n and a stand-in in tests.\n\nfunction makeApi({ http, crypto, baseUrl, secret, now }) {\n  async function call(path, payload) {\n    const body = JSON.stringify(payload);\n    const ts = String(Math.floor((now ? now() : Date.now()) / 1000));\n    const sig = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + body).digest('hex');\n    const res = await http({\n      method: 'POST',\n      url: baseUrl.replace(/\\/$/, '') + path,\n      headers: { 'content-type': 'application/json', 'x-orderflow-timestamp': ts, 'x-orderflow-signature': sig },\n      body,\n      json: false,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n      timeout: 15000,\n    });\n    const status = res.statusCode;\n    // Never echo the response body into errors: it may contain customer text.\n    if (status < 200 || status >= 300) throw new Error('backend ' + path + ' returned ' + status);\n    const text = typeof res.body === 'string' ? res.body : JSON.stringify(res.body || {});\n    return text ? JSON.parse(text) : {};\n  }\n  return {\n    context: (p) => call('/internal/context', p),\n    createOrder: (p) => call('/internal/orders', p),\n    decide: (p) => call('/internal/orders/decide', p),\n    claim: (p) => call('/internal/owner/claim', p),\n    send: (p) => call('/internal/send', p),\n  };\n}\n\nmodule.exports = { makeApi };\n\nreturn module.exports;\n})(__req, { exports: {} });\n\nconst api = __mods['./api.js'].makeApi({\n  http: this.helpers.httpRequest.bind(this.helpers),\n  crypto,\n  baseUrl: $env.ORDERFLOW_BACKEND_URL || 'https://api.eightbytes.space',\n  secret: $env.ORDERFLOW_HMAC_SECRET,\n});\nconst result = await __mods['./handler.js'].handle($input.first().json.envelope, api);\nreturn [{ json: result }];"
+      },
+      "id": "n3",
+      "name": "Handle message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "n4",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Handle message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle message": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

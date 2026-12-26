@@ -1,7 +1,9 @@
 mod auth_routes;
 mod bots;
+mod catalog;
 mod health;
 mod internal;
+mod orders;
 mod web;
 mod web_admin;
 mod webhooks;
@@ -37,9 +39,22 @@ pub fn router(state: AppState) -> Router {
                 .patch(web_admin::update),
         )
         .route("/bots/{id}/web/rotate-key", post(web_admin::rotate))
+        .route(
+            "/bots/{id}/products",
+            get(catalog::list).post(catalog::create),
+        )
+        .route(
+            "/bots/{id}/products/{pid}",
+            axum::routing::patch(catalog::patch),
+        )
+        .route("/bots/{id}/owner-code", post(catalog::owner_code))
         .merge(web::router())
         .route("/webhooks/{channel}", post(webhooks::inbound))
         .route("/internal/send", post(internal::send))
+        .route("/internal/context", post(orders::context))
+        .route("/internal/orders", post(orders::create))
+        .route("/internal/orders/decide", post(orders::decide))
+        .route("/internal/owner/claim", post(orders::claim))
         .layer(middleware::from_fn_with_state(state.clone(), origin_check))
         .layer(TraceLayer::new_for_http())
         .with_state(state)

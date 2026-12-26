@@ -60,7 +60,7 @@ jobs:
           TASK: ${{ inputs.task }}
         run: |
           set -euo pipefail
-          BUNDLE="$(tar -czf - deploy/server-ops.sh backend/n8n/echo-workflow.json | base64 -w0)"
+          BUNDLE="$(tar -czf - deploy/server-ops.sh backend/n8n/order-intake-workflow.json | base64 -w0)"
           jq -n --arg b "$BUNDLE" --arg t "$TASK" '{
             commands: ["set -e", "d=$(mktemp -d)", "echo \($b) | base64 -d | tar -xzf - -C $d",
                        "bash $d/deploy/server-ops.sh \($t); rc=$?; rm -rf $d; exit $rc"],

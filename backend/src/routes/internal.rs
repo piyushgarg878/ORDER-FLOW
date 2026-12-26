@@ -22,13 +22,8 @@ struct SendBody {
     text: String,
 }
 
-/// n8n -> backend: send a message through a bot's channel without ever seeing
-/// its token (ADR 022). Same HMAC scheme as backend -> n8n.
-pub async fn send(
-    State(st): State<AppState>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Result<StatusCode, AppError> {
+/// Check the HMAC signature and freshness of an n8n -> backend call (ADR 022, 028).
+pub fn verify_signed(st: &AppState, headers: &HeaderMap, body: &[u8]) -> Result<(), AppError> {
     let ts: i64 = headers
         .get(TIMESTAMP_HEADER)
         .and_then(|v| v.to_str().ok())
@@ -39,9 +34,20 @@ pub async fn send(
         .and_then(|v| v.to_str().ok())
         .ok_or(AppError::Unauthorized)?;
     let now = chrono::Utc::now().timestamp();
-    if !crypto::verify(&st.cfg.n8n_hmac_secret, ts, now, &body, sig, 300) {
+    if !crypto::verify(&st.cfg.n8n_hmac_secret, ts, now, body, sig, 300) {
         return Err(AppError::Unauthorized);
     }
+    Ok(())
+}
+
+/// n8n -> backend: send a message through a bot's channel without ever seeing
+/// its token (ADR 022). Same HMAC scheme as backend -> n8n.
+pub async fn send(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<StatusCode, AppError> {
+    verify_signed(&st, &headers, &body)?;
     let b: SendBody =
         serde_json::from_slice(&body).map_err(|e| AppError::BadRequest(e.to_string()))?;
     let channel = b.channel.unwrap_or_else(|| "telegram".into());

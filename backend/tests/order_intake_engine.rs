@@ -191,7 +191,6 @@ fn cfg(provider: &str, base: String, limit: i64, timeout_secs: u64) -> IntakeCon
     }
 }
 
-#[tokio::test]
 async fn intake_with_anthropic_style_provider() {
     let seen: Seen = Default::default();
     let url = fake_anthropic(seen.clone()).await;
@@ -312,7 +311,6 @@ async fn intake_with_anthropic_style_provider() {
     assert_eq!(r.status(), 401);
 }
 
-#[tokio::test]
 async fn intake_breaker_opens_after_repeated_provider_errors() {
     let seen: Seen = Default::default();
     let url = fake_anthropic(seen.clone()).await;
@@ -333,7 +331,6 @@ async fn intake_breaker_opens_after_repeated_provider_errors() {
     assert_eq!(seen.lock().unwrap().len(), calls);
 }
 
-#[tokio::test]
 async fn intake_openai_style_provider_and_disabled_mode() {
     let seen: Seen = Default::default();
     let url = fake_openai(seen.clone()).await;
@@ -352,4 +349,13 @@ async fn intake_openai_style_provider_and_disabled_mode() {
         (v["status"].as_str(), v["reason"].as_str()),
         (Some("fallback"), Some("disabled"))
     );
+}
+
+/// One test, three scenarios in order: they share one database and each truncates it,
+/// so they must not run in parallel.
+#[tokio::test]
+async fn order_intake_engine_scenarios() {
+    intake_with_anthropic_style_provider().await;
+    intake_breaker_opens_after_repeated_provider_errors().await;
+    intake_openai_style_provider_and_disabled_mode().await;
 }

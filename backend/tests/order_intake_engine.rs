@@ -122,8 +122,9 @@ async fn setup(intake: Option<IntakeConfig>) -> Option<Env> {
         .await
         .unwrap();
     let acc = Uuid::new_v4();
-    sqlx::query("INSERT INTO accounts (id, email, password_hash) VALUES ($1,'s@example.test','x')")
+    sqlx::query("INSERT INTO accounts (id, email, password_hash) VALUES ($1,'s@example.test',$2)")
         .bind(acc)
+        .bind(orderflow::auth::hash_password("password123").unwrap())
         .execute(&st.db)
         .await
         .unwrap();
@@ -232,6 +233,52 @@ async fn intake_with_anthropic_style_provider() {
     assert_eq!(row.1, "intake-v1");
     assert_eq!((row.2, row.3, row.4), (321, 45, true));
     assert_eq!(row.5.as_deref(), Some("2 kg atta and 1 milk please"));
+
+    // the shop owner can review parses (quality and cost) with a session; strangers cannot
+    let r =
+        e.c.get(format!("{}/bots/{}/intake-parses", e.base, e.bot))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(r.status(), 401);
+    let login =
+        e.c.post(format!("{}/auth/login", e.base))
+            .json(&json!({"email": "s@example.test", "password": "password123"}))
+            .send()
+            .await
+            .unwrap();
+    let cookie = login.headers()["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    let list: Value =
+        e.c.get(format!("{}/bots/{}/intake-parses?limit=5", e.base, e.bot))
+            .header("cookie", &cookie)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+    assert_eq!(list[0]["text"], "2 kg atta and 1 milk please");
+    assert_eq!(
+        (
+            list[0]["tokensIn"].as_i64(),
+            list[0]["latencyMs"].is_number()
+        ),
+        (Some(321), true)
+    );
+    assert_eq!(list[0]["model"], "test-model");
+    let r =
+        e.c.get(format!("{}/bots/{}/intake-parses", e.base, Uuid::new_v4()))
+            .header("cookie", &cookie)
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(r.status(), 404);
 
     // a retried event returns the stored result and does not call the model again
     let again = e.parse("ev1", "2 kg atta and 1 milk please").await;

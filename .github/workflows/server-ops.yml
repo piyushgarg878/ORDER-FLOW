@@ -4,6 +4,7 @@ name: Server ops
 #   status        read-only picture of containers, tunnel, health, resources (no secrets)
 #   tunnel-route  publish api.eightbytes.space through the Cloudflare tunnel
 #   n8n-env       pass the HMAC secret and code-node settings into n8n, restart n8n
+#   intake-eval   live model quality, latency and tokens on test messages (ADR 073)
 #   order-smoke   live chain check with a throwaway test shop (ADR 064)
 #   retire-old-frontend  remove the old on-box-build frontend service from the main compose file
 on:
@@ -17,7 +18,7 @@ on:
       task:
         description: What to run
         type: choice
-        options: [status, tunnel-route, n8n-env, retire-old-frontend, backend-logs, login-probe, frontend-mode, n8n-import, n8n-status, order-smoke]
+        options: [status, tunnel-route, n8n-env, retire-old-frontend, backend-logs, login-probe, frontend-mode, n8n-import, n8n-status, order-smoke, intake-eval]
         default: status
 
 permissions:
@@ -61,7 +62,7 @@ jobs:
           TASK: ${{ inputs.task }}
         run: |
           set -euo pipefail
-          BUNDLE="$(tar -czf - deploy/server-ops.sh backend/n8n/order-intake-workflow.json | base64 -w0)"
+          BUNDLE="$(tar -czf - deploy/server-ops.sh deploy/intake-eval.py backend/n8n/order-intake-workflow.json | base64 -w0)"
           jq -n --arg b "$BUNDLE" --arg t "$TASK" '{
             commands: ["set -e", "d=$(mktemp -d)", "echo \($b) | base64 -d | tar -xzf - -C $d",
                        "bash $d/deploy/server-ops.sh \($t); rc=$?; rm -rf $d; exit $rc"],

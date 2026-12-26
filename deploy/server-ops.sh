@@ -9,6 +9,7 @@
 #   n8n-env       pass the HMAC secret and the two code-node settings into the n8n container, restart n8n
 #   n8n-import    import backend/n8n/order-intake-workflow.json into n8n, activate it, retire the old echo workflow, restart n8n, probe the webhook
 #   n8n-status    list n8n workflows and probe the inbound webhook path (HTTP codes only)
+#   intake-eval   read a fixed set of test messages (English, Hindi, Hinglish, injection) through the live model; prints outcomes, latency, tokens (ADR 073)
 #   order-smoke   run a test shop through the live chain (web chat -> backend -> n8n -> backend); test data only, needs the temporary open sign-in (ADR 043)
 # Every change keeps a timestamped backup, validates before applying, and is safe to run twice.
 set -euo pipefail
@@ -208,6 +209,8 @@ except Exception: print("")')"
   echo "ORDER SMOKE OK (test shop id $BOT, safe to ignore)"
 }
 
+task_intake_eval() { python3 "$ROOT/deploy/intake-eval.py"; }
+
 case "$TASK" in
   status) task_status ;;
   tunnel-route) task_tunnel_route ;;
@@ -219,5 +222,6 @@ case "$TASK" in
   n8n-import) task_n8n_import ;;
   n8n-status) task_n8n_status ;;
   order-smoke) task_order_smoke ;;
+  intake-eval) task_intake_eval ;;
   *) echo "unknown task: $TASK"; exit 2 ;;
 esac

@@ -49,6 +49,7 @@ pub fn router(state: AppState) -> Router {
             axum::routing::patch(catalog::patch),
         )
         .route("/bots/{id}/owner-code", post(catalog::owner_code))
+        .route("/bots/{id}/intake-parses", get(intake_route::list))
         .merge(web::router())
         .route("/webhooks/{channel}", post(webhooks::inbound))
         .route("/internal/send", post(internal::send))

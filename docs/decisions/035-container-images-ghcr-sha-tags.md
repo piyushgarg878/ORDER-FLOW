@@ -1,5 +1,5 @@
 # 035. Backend image in GHCR, tagged by commit SHA
-Status: Accepted · Date: 2026-12-25
+Status: Accepted, amended by 042 (frontend image added) · Date: 2026-12-25
 ## Context
 The deploy step needs an image it can pull on EC2. The box has 2 GB RAM, so building there is not an option (DEPLOY.md already says so). We want to ship exactly what CI tested and be able to roll back.
 ## Options

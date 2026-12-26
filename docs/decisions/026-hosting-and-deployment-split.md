@@ -1,5 +1,5 @@
 # 026. Hosting: frontend on a managed host, backend and n8n on the EC2 box
-Status: Proposed · Date: 2026-12-22
+Status: Proposed, frontend part superseded by 042 · Date: 2026-12-22
 ## Context
 The EC2 instance has 2 GB RAM and already needs n8n plus the Rust backend. Next.js server rendering adds more.
 ## Options

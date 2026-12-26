@@ -1,0 +1,13 @@
+# Runs only the frontend, from an image built in CI. CI copies this file to /opt/order-flow/frontend/.
+# Reached through the Cloudflare tunnel (agentflow.eightbytes.space -> localhost:3000).
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE:?set by the deploy script}
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+    mem_limit: 384m
+    cpus: 0.5
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

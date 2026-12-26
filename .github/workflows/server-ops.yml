@@ -4,6 +4,7 @@ name: Server ops
 #   status        read-only picture of containers, tunnel, health, resources (no secrets)
 #   tunnel-route  publish api.eightbytes.space through the Cloudflare tunnel
 #   n8n-env       pass the HMAC secret and code-node settings into n8n, restart n8n
+#   retire-old-frontend  remove the old on-box-build frontend service from the main compose file
 on:
   workflow_dispatch:
     inputs:
@@ -15,7 +16,7 @@ on:
       task:
         description: What to run
         type: choice
-        options: [status, tunnel-route, n8n-env]
+        options: [status, tunnel-route, n8n-env, retire-old-frontend]
         default: status
 
 permissions:

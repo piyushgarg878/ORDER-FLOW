@@ -4,8 +4,8 @@ How code gets checked and shipped. Decisions: [033](decisions/033-github-actions
 
 ## Pipeline overview
 1. **CI** (`.github/workflows/ci.yml`): runs on every pull request to `dev` and every push to `dev`. (Done)
-2. **Image build** (`.github/workflows/images.yml`): on merge to `dev`, builds the backend Docker image and pushes it to GHCR as `ghcr.io/<owner>/order-flow-backend:<commit-sha>`. See [035](decisions/035-container-images-ghcr-sha-tags.md). The frontend is not containerised: it deploys on its managed host (ADR 026).
-3. **Deploy** (`.github/workflows/deploy.yml`, `deploy/deploy-backend.sh`): after each image build, the backend is deployed automatically to the `dev` environment (the EC2 box). A `production` environment with a required reviewer is added later without changing the workflow. See [036](decisions/036-dev-environment-first-production-later.md) and [037](decisions/037-ssh-deploy-with-health-check-rollback.md) (superseded in part by [038](decisions/038-deploy-via-ssm-with-github-oidc.md)).
+2. **Image build** (`.github/workflows/images.yml`): on merge to `dev`, builds the backend and frontend Docker images and pushes them to GHCR as `ghcr.io/<owner>/order-flow-{backend,frontend}:<commit-sha>`. See [035](decisions/035-container-images-ghcr-sha-tags.md) and [042](decisions/042-frontend-on-the-box-built-in-ci.md). The frontend image is built for dev (http mode, backend at `https://api.eightbytes.space`).
+3. **Deploy** (`.github/workflows/deploy.yml`, `deploy/deploy-service.sh`): after each image build, backend then frontend are deployed automatically to the `dev` environment (the EC2 box). A `production` environment with a required reviewer is added later without changing the workflow. See [036](decisions/036-dev-environment-first-production-later.md) and [037](decisions/037-ssh-deploy-with-health-check-rollback.md) (superseded in part by [038](decisions/038-deploy-via-ssm-with-github-oidc.md)).
 
 ## What CI runs
 | Job | Runs when | Steps |
@@ -119,3 +119,8 @@ Actions > Server ops > Run workflow, pick `dev` and a task (ADR 041). All run th
 | `n8n-env` | Adds `ORDERFLOW_HMAC_SECRET`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, `NODE_FUNCTION_ALLOW_BUILTIN=crypto` to the n8n service in `docker-compose.yml`, validates, restarts n8n (needs `ORDERFLOW_HMAC_SECRET` in `.env`; run Configure server env first) |
 
 Changelog lines for the server README (use the date of the run): `tunnel-route`: "Published api.eightbytes.space (tunnel -> localhost:8080) via the Server ops workflow"; `n8n-env`: "n8n now receives ORDERFLOW_HMAC_SECRET, N8N_BLOCK_ENV_ACCESS_IN_NODE=false, NODE_FUNCTION_ALLOW_BUILTIN=crypto".
+
+### Frontend on the box
+Both services follow the same path: CI copies `frontend/docker-compose.yml` to `/opt/order-flow/frontend/`, the script pulls `order-flow-frontend:<sha>`, starts it on `127.0.0.1:3000` (the tunnel already points `agentflow.eightbytes.space` there), waits for `/` to answer, and rolls back on failure. Run `Server ops > retire-old-frontend` once so the old on-box-build `frontend` service in `/opt/order-flow/docker-compose.yml` cannot start by accident (it would fight for port 3000). To redeploy or roll back one service: Actions > Deploy > Run workflow, pick the SHA and `service`.
+
+Server README changelog line: `<date>: Frontend now runs from a CI-built image (frontend/docker-compose.yml, port 3000) deployed by GitHub Actions; removed the old frontend build service from docker-compose.yml. See ADR 042.`

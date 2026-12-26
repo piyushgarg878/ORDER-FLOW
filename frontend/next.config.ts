@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 const backend = process.env.BACKEND_URL ?? "http://localhost:8080";
 
 const config: NextConfig = {
+  // Self-contained server output so the Docker image stays small (ADR 042).
+  output: "standalone",
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backend}/:path*` }];
   },

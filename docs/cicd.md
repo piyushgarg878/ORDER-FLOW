@@ -62,12 +62,32 @@ On the box (the repo checkout at `/opt/order-flow/repo` follows `dev`). `bin/set
     bin/set-secret --gen base64 TOKEN_ENC_KEY backend.env
     bin/set-secret --gen hex N8N_HMAC_SECRET backend.env
     bin/set-secret --copy N8N_HMAC_SECRET backend.env ORDERFLOW_HMAC_SECRET .env   # n8n reads this one
-    bin/set-secret DATABASE_URL backend.env        # hidden prompt: paste the Neon string
-    bin/set-secret PUBLIC_BASE_URL backend.env     # e.g. https://api.<your-domain>
-    bin/set-secret N8N_WEBHOOK_URL backend.env
-    bin/set-secret ALLOWED_ORIGINS backend.env     # the frontend origin, e.g. https://agentflow.eightbytes.space
-    bin/set-secret COOKIE_SECURE backend.env       # true
+    printf 'https://api.eightbytes.space\n' | bin/set-secret PUBLIC_BASE_URL backend.env
+    printf 'https://n8n.eightbytes.space/webhook/orderflow-inbound\n' | bin/set-secret N8N_WEBHOOK_URL backend.env
+    printf 'https://agentflow.eightbytes.space\n' | bin/set-secret ALLOWED_ORIGINS backend.env
+    printf 'true\n' | bin/set-secret COOKIE_SECURE backend.env
+    bin/set-secret DATABASE_URL backend.env        # hidden prompt: paste the Neon string yourself
     sudo docker compose up -d n8n                  # so n8n picks up ORDERFLOW_HMAC_SECRET
+
+Where the non-secret values come from:
+
+| Setting | Value | Why |
+|---|---|---|
+| `PUBLIC_BASE_URL` | `https://api.eightbytes.space` | The backend's own subdomain (ADR 026). Needs a tunnel route, below. |
+| `N8N_WEBHOOK_URL` | `https://n8n.eightbytes.space/webhook/orderflow-inbound` | n8n host plus the webhook path in `backend/n8n/echo-workflow.json`. Production URL: only answers once the workflow is imported and active (not `/webhook-test/`). |
+| `ALLOWED_ORIGINS` | `https://agentflow.eightbytes.space` | The frontend's host; the browser calls it and it proxies `/api`. |
+
+Add the backend to the tunnel (`cloudflared/config.yml`, above the 404 rule), then:
+
+        - hostname: api.eightbytes.space
+          service: http://localhost:8080
+
+    cloudflared tunnel route dns order-flow api.eightbytes.space
+    sudo systemctl restart cloudflared-order-flow
+
+On the n8n container also set `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` and `NODE_FUNCTION_ALLOW_BUILTIN=crypto` (DEPLOY.md step 5).
+
+**Frontend later:** the frontend image bakes `BACKEND_URL` at build time and defaults to `http://localhost:8080`, which from inside its container is the container itself. When it moves from mock to http mode, build it with `BACKEND_URL=https://api.eightbytes.space` and `FRONTEND_API_MODE=http`.
 
 `backend.env` ends up mode 600, owned by you; the deploy runs as root and can read it. Back up `TOKEN_ENC_KEY` somewhere other than the server (ADR 012). Steps 4 to 6 of `backend/DEPLOY.md` (tunnel hostname, n8n workflow, first account) still apply. Port 22 no longer has to be open to the internet for deploys; close it in the security group if you do not log in over SSH.
 

@@ -23,6 +23,7 @@ function makeApi({ http, crypto, baseUrl, secret, now }) {
     return text ? JSON.parse(text) : {};
   }
   return {
+    intake: (p) => call('/internal/intake/parse', p),
     context: (p) => call('/internal/context', p),
     createOrder: (p) => call('/internal/orders', p),
     decide: (p) => call('/internal/orders/decide', p),

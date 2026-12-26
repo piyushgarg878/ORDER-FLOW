@@ -8,7 +8,7 @@ const products = [
   { id: 'a1', name: 'Atta', unit: 'kg', aliases: [], price_minor: 4500 },
   { id: 'd1', name: 'Doodh', unit: 'packet', aliases: ['milk'], price_minor: 3000 },
 ];
-function fake({ role = 'customer', owners = [{ channel: 'telegram', conversation_id: '900' }], decideChanged = true } = {}) {
+function fake({ role = 'customer', owners = [{ channel: 'telegram', conversation_id: '900' }], decideChanged = true, intakeResult = null } = {}) {
   const calls = [];
   const order = { id: 'o', number: 12, status: 'pending_owner', channel: 'web', conversation_id: 'w1', total_minor: 12000, currency: 'INR',
     items: [{ name: 'Atta', unit: 'kg', qty_milli: 2000, line_minor: 9000 }, { name: 'Doodh', unit: 'packet', qty_milli: 1000, line_minor: 3000 }] };
@@ -20,6 +20,7 @@ function fake({ role = 'customer', owners = [{ channel: 'telegram', conversation
       decide: async (p) => { calls.push(['decide', p]); return { changed: decideChanged, order: { ...order, status: p.decision === 'confirm' ? 'confirmed' : 'rejected' } }; },
       claim: async (p) => { calls.push(['claim', p]); return { ok: p.code === 'GOODCODE' }; },
       send: async (p) => { calls.push(['send', p]); },
+      intake: async (p) => { calls.push(['intake', p]); return intakeResult || { status: 'fallback', reason: 'disabled', lines: [], problems: [] }; },
     },
   };
 }
@@ -124,4 +125,29 @@ test('api signs the exact body and throws without leaking it on error', async ()
   assert.equal(seen.headers['x-orderflow-signature'], expected);
   assert.equal(seen.url, 'https://x.test/internal/owner/claim');
   await assert.rejects(mk(500).claim({ secret: 'customer text' }), (e) => !/customer text/.test(e.message));
+});
+
+test('ORDER-INTAKE-ENGINE result is used and its parse id is attached to the order', async () => {
+  const f = fake({ intakeResult: { status: 'ok', parse_id: 'sp1', lines: [{ product_id: 'a1', qty_milli: 3000 }], problems: [] } });
+  await handle(env('teen kilo atta chahiye'), f.api);
+  const create = f.calls.find((c) => c[0] === 'createOrder')[1];
+  assert.deepEqual(create.items, [{ product_id: 'a1', qty_milli: 3000 }]);
+  assert.equal(create.intake_parse_id, 'sp1');
+  const s = f.calls.find((c) => c[0] === 'intake')[1];
+  assert.deepEqual(s.input, { type: 'text', text: 'teen kilo atta chahiye' });
+});
+
+test('ORDER-INTAKE-ENGINE "unclear" asks the customer and creates nothing', async () => {
+  const f = fake({ intakeResult: { status: 'unclear', parse_id: 'sp2', lines: [], problems: [{ text: 'gold', reason: 'unknown' }] } });
+  const r = await handle(env('gold'), f.api);
+  assert.ok(!f.calls.some((c) => c[0] === 'createOrder'));
+  assert.match(r.reply.text, /"gold" is not on the list/);
+});
+
+test('ORDER-INTAKE-ENGINE failing (route down) degrades to the rule-based parser', async () => {
+  const f = fake();
+  f.api.intake = async () => { throw new Error('backend /internal/intake/parse returned 502'); };
+  const r = await handle(env('2 atta'), f.api);
+  assert.match(r.reply.text, /Order #12 received/);
+  assert.equal(f.calls.find((c) => c[0] === 'createOrder')[1].intake_parse_id, null);
 });

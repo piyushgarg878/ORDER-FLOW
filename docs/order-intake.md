@@ -3,7 +3,7 @@
 Status: slice 1 built · ADRs [059](decisions/059-order-data-lives-in-backend-n8n-uses-signed-api.md) to [063](decisions/063-order-idempotency-and-failure-handling.md) · Workflow: `backend/n8n/`
 
 ## Scope of this slice
-A customer writes an order in free text on any channel (Telegram or web chat). The system turns it into a draft order priced from the shop's catalog, tells the shop owner, and the owner confirms or rejects from chat. The customer is told the outcome. Not in this slice: stock, payments, delivery, LLM parsing, voice, owner dashboard screens.
+A customer writes an order in free text on any channel (Telegram or web chat). The system turns it into a draft order priced from the shop's catalog, tells the shop owner, and the owner confirms or rejects from chat. The customer is told the outcome. Not in this slice: stock, payments, delivery, voice, owner dashboard screens.
 
 ## Components and boundaries
 
@@ -48,4 +48,4 @@ Owner chat <─ adapter <─ /internal/send <───────────�
 No model calls in this slice, so no per-message spend. Each customer message costs one to three small backend calls and one or two Postgres queries; the catalog is capped at 500 products per shop and 500 characters per message. The n8n container already runs; the workflow adds no service.
 
 ## Next slices
-LLM parser behind the same contract for messages the rules cannot read; stock check and reservation (needs the seller-data module); dashboard screens for catalog, owner pairing and order list; owner reminder when an order waits too long.
+LLM parsing is now the separate [ORDER-INTAKE-ENGINE](order-intake-engine.md); next: speech input, an evaluation set; stock check and reservation (needs the seller-data module); dashboard screens for catalog, owner pairing and order list; owner reminder when an order waits too long.

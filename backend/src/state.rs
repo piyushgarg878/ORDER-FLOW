@@ -16,6 +16,7 @@ pub struct AppState {
     pub vault: Vault,
     pub channels: Registry,
     pub http: reqwest::Client,
+    pub intake: Arc<crate::order_intake_engine::IntakeEngine>,
     /// Wakes the dispatcher when a webhook stores a new event.
     pub wake: Arc<Notify>,
     pub login_limiter: Arc<LoginLimiter>,

@@ -38,7 +38,7 @@ const RAW_TEXT_DAYS: i32 = 90;
 /// every message goes to the rule-based fallback.
 #[derive(Clone)]
 pub struct IntakeConfig {
-    pub provider: String, // "anthropic" | "openai"
+    pub provider: String, // "anthropic" | "openai" | "openrouter"
     pub model: String,
     pub api_key: String,
     pub base_url: String,
@@ -57,7 +57,11 @@ impl IntakeConfig {
         let (default_base, default_model) = match provider.as_str() {
             "anthropic" => ("https://api.anthropic.com", Some("claude-haiku-5-5")),
             "openai" => ("https://api.openai.com", None),
-            other => anyhow::bail!("INTAKE_PROVIDER must be anthropic or openai, got {other}"),
+            // Endpoint is https://openrouter.ai/api/v1/chat/completions (the client appends /v1/...).
+            "openrouter" => ("https://openrouter.ai/api", None),
+            other => anyhow::bail!(
+                "INTAKE_PROVIDER must be anthropic, openai or openrouter, got {other}"
+            ),
         };
         let model = opt("INTAKE_MODEL")
             .or(default_model.map(String::from))
@@ -103,7 +107,8 @@ impl IntakeEngine {
                 model: c.model.clone(),
                 timeout: c.timeout,
             }) as Box<dyn Llm>,
-            _ => Box::new(OpenAiCompatible {
+            p => Box::new(OpenAiCompatible {
+                openrouter: p == "openrouter",
                 http,
                 base: c.base_url.clone(),
                 key: c.api_key.clone(),
@@ -509,5 +514,28 @@ pub async fn purge_loop(db: PgPool) {
         .execute(&db)
         .await;
         tokio::time::sleep(Duration::from_secs(3600)).await;
+    }
+}
+
+#[cfg(test)]
+mod config_tests {
+    use super::*;
+
+    #[test]
+    fn openrouter_defaults() {
+        // Single test so the process-wide environment is not raced by another test.
+        std::env::set_var("INTAKE_PROVIDER", "OpenRouter");
+        std::env::set_var("INTAKE_API_KEY", "k");
+        std::env::remove_var("INTAKE_MODEL");
+        std::env::remove_var("INTAKE_BASE_URL");
+        assert!(
+            IntakeConfig::from_env().is_err(),
+            "openrouter needs an explicit model"
+        );
+        std::env::set_var("INTAKE_MODEL", "google/gemini-2.5-flash-lite");
+        let c = IntakeConfig::from_env().unwrap().unwrap();
+        assert_eq!(c.provider, "openrouter");
+        assert_eq!(c.base_url, "https://openrouter.ai/api");
+        std::env::remove_var("INTAKE_PROVIDER");
     }
 }

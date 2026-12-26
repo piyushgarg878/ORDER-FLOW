@@ -70,15 +70,22 @@ async fn fake_openai(seen: Seen) -> String {
     let app = Router::new()
         .route(
             "/v1/chat/completions",
-            post(|State(s): State<Seen>, Json(b): Json<Value>| async move {
-                s.lock().unwrap().push(b.clone());
-                let user = b["messages"][1]["content"].as_str().unwrap().to_string();
-                let out = behave(&user).unwrap();
-                Json(
-                    json!({"choices": [{"message": {"content": out.to_string()}}],
+            post(
+                |State(s): State<Seen>,
+                 headers: axum::http::HeaderMap,
+                 Json(mut b): Json<Value>| async move {
+                    // Record the request body plus the headers we care about.
+                    b["_x_title"] = json!(headers.get("x-title").and_then(|v| v.to_str().ok()));
+                    b["_auth"] = json!(headers.get("authorization").and_then(|v| v.to_str().ok()));
+                    s.lock().unwrap().push(b.clone());
+                    let user = b["messages"][1]["content"].as_str().unwrap().to_string();
+                    let out = behave(&user).unwrap();
+                    Json(
+                        json!({"choices": [{"message": {"content": out.to_string()}}],
                             "usage": {"prompt_tokens": 100, "completion_tokens": 20}}),
-                )
-            }),
+                    )
+                },
+            ),
         )
         .with_state(seen);
     serve(app).await
@@ -342,6 +349,31 @@ async fn intake_openai_style_provider_and_disabled_mode() {
     let req = seen.lock().unwrap()[0].clone();
     assert_eq!(req["response_format"]["type"], "json_schema");
     assert_eq!(req["response_format"]["json_schema"]["strict"], true);
+
+    assert!(
+        req.get("provider").is_none(),
+        "plain OpenAI gets no routing field"
+    );
+    assert_eq!(req["_x_title"], Value::Null);
+
+    // OpenRouter: same API, but routing is limited to endpoints that support structured outputs.
+    let seen: Seen = Default::default();
+    let url = fake_openai(seen.clone()).await;
+    let Some(e) = setup(Some(cfg("openrouter", url, 100, 2))).await else {
+        return;
+    };
+    let v = e.parse("r1", "2 kg atta and 1 milk").await;
+    assert_eq!(v["status"], "ok");
+    let req = seen.lock().unwrap()[0].clone();
+    assert_eq!(req["provider"]["require_parameters"], true);
+    assert_eq!(req["_x_title"], "ORDER-FLOW");
+    assert_eq!(req["_auth"], "Bearer test-key");
+    let name: String =
+        sqlx::query_scalar("SELECT provider FROM intake_parses WHERE event_id = 'r1'")
+            .fetch_one(&e.db)
+            .await
+            .unwrap();
+    assert_eq!(name, "openrouter");
 
     let Some(e) = setup(None).await else { return };
     let v = e.parse("d1", "2 kg atta").await;

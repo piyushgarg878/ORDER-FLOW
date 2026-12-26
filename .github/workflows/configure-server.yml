@@ -18,12 +18,12 @@ on:
         options: [password, open]
         default: password
       intake_provider:
-        description: "ORDER-INTAKE-ENGINE model provider (ADR 066). Leave as keep to change nothing."
+        description: "ORDER-INTAKE-ENGINE model provider (ADR 066, 072). Leave as keep to change nothing."
         type: choice
-        options: [keep, anthropic, openai]
+        options: [keep, openrouter, anthropic, openai]
         default: keep
       intake_model:
-        description: "Model id for the engine (a cheap one). Blank = provider default (anthropic) or keep current."
+        description: "Model id for the engine, e.g. google/gemini-2.5-flash-lite for openrouter. Blank = provider default (anthropic only) or keep current."
         type: string
         required: false
         default: ""
@@ -115,6 +115,8 @@ jobs:
           param=""; [ "$HAVE_DB" = "true" ] && param="$PARAM_NAME"
           iparam=""; [ "$HAVE_INTAKE" = "true" ] && iparam="$INTAKE_PARAM_NAME"
           iprov=""; [ "$INTAKE_PROVIDER_IN" != "keep" ] && iprov="$INTAKE_PROVIDER_IN"
+          # The model id ends up in a shell command on the server: allow only model-id characters.
+          [[ "$INTAKE_MODEL_IN" =~ ^[A-Za-z0-9._:/-]*$ ]] || { echo "::error::intake_model has unexpected characters"; exit 1; }
           jq -n --arg b "$BUNDLE" --arg p "$param" --arg r "$AWS_REGION" \
             --arg pub "$PUBLIC_BASE_URL" --arg wh "$N8N_WEBHOOK_URL" --arg ao "$ALLOWED_ORIGINS" --arg cs "$COOKIE_SECURE" --arg am "$AUTH_MODE" --arg ip "$iparam" --arg iprov "$iprov" --arg imodel "$INTAKE_MODEL_IN" '{
             commands: [

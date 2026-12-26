@@ -54,14 +54,28 @@ Settings > Environments > New environment, name exactly `dev`, no required revie
 Until all three exist, the deploy job skips itself with a warning instead of failing. The old `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_KNOWN_HOSTS` secrets are no longer used; delete them if you created them.
 
 ### 3. One-time server setup
-- Create `/opt/order-flow/backend.env` (mode 600, root) with the variables from `backend/.env.example`, using `bin/set-secret` for each value. Steps 2 and 4 to 6 of `backend/DEPLOY.md` still apply (secrets, tunnel hostname, n8n side, first account).
-- Port 22 no longer has to be open to the internet for deploys. Close it in the security group if you do not log in over SSH.
+On the box (the repo checkout at `/opt/order-flow/repo` follows `dev`). `bin/set-secret` now takes an optional target file and can generate or copy secrets without ever showing them:
+
+    cd /opt/order-flow
+    git -C repo pull
+    install -m 755 repo/infra/server/set-secret bin/set-secret
+    bin/set-secret --gen base64 TOKEN_ENC_KEY backend.env
+    bin/set-secret --gen hex N8N_HMAC_SECRET backend.env
+    bin/set-secret --copy N8N_HMAC_SECRET backend.env ORDERFLOW_HMAC_SECRET .env   # n8n reads this one
+    bin/set-secret DATABASE_URL backend.env        # hidden prompt: paste the Neon string
+    bin/set-secret PUBLIC_BASE_URL backend.env     # e.g. https://api.<your-domain>
+    bin/set-secret N8N_WEBHOOK_URL backend.env
+    bin/set-secret ALLOWED_ORIGINS backend.env     # the frontend origin, e.g. https://agentflow.eightbytes.space
+    bin/set-secret COOKIE_SECURE backend.env       # true
+    sudo docker compose up -d n8n                  # so n8n picks up ORDERFLOW_HMAC_SECRET
+
+`backend.env` ends up mode 600, owned by you; the deploy runs as root and can read it. Back up `TOKEN_ENC_KEY` somewhere other than the server (ADR 012). Steps 4 to 6 of `backend/DEPLOY.md` (tunnel hostname, n8n workflow, first account) still apply. Port 22 no longer has to be open to the internet for deploys; close it in the security group if you do not log in over SSH.
 
 Add this to the server `README.md` and `Changelog` (on the box; I cannot edit it from here):
-- Layout: `backend/` (compose file, `current_image`, `previous_image`; written by CI), `backend.env` (secrets), `deploys.log` (one line per deploy event).
+- Layout: `bin/set-secret` (versioned in the repo at `infra/server/set-secret`), `backend/` (compose file, `current_image`, `previous_image`; written by CI), `backend.env` (secrets), `deploys.log` (one line per deploy event).
 - Commands: logs `sudo docker compose -p order-flow-backend -f backend/docker-compose.yml logs -f backend`; manual rollback: Actions > Deploy > Run workflow with an older commit SHA.
 - Notes: deploys arrive through AWS SSM (agent `amazon-ssm-agent`, instance role with `AmazonSSMManagedInstanceCore`); the deploy job starts the instance if the power Lambda stopped it.
-- Changelog: `<date>: Attached SSM instance profile; added the backend service deployed by GitHub Actions (dev environment) via SSM. See repo docs/cicd.md and ADRs 036, 037, 038.`
+- Changelog: `<date>: Updated bin/set-secret (target file, --gen, --copy); attached SSM instance profile; added the backend service deployed by GitHub Actions (dev environment) via SSM. See repo docs/cicd.md and ADRs 036, 037, 038.`
 
 ### 4. What a deploy does
 Assume the AWS role, start the instance if it is stopped and wait for the SSM agent to be Online (up to about 6 minutes), send the compose file and `deploy-backend.sh` from the exact commit, log in to GHCR with a one-run token, pull `order-flow-backend:<sha>`, `compose up -d`, wait up to 60 s for `/health`. On failure it redeploys the previous image and the job turns red with the script's output in the log; `deploys.log` on the box has the history.

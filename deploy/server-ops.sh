@@ -192,8 +192,12 @@ task_order_smoke() {
   sess() { curl -s -m 15 -X POST "$B/web/v1/$KEY/session" | jq_ '["token"]'; }
   OWN="$(sess)"; CUS="$(sess)"
   say() { curl -s -m 15 -o /dev/null -X POST "$B/web/v1/$KEY/messages" -H "$J" -H "authorization: Bearer $1" -d "{\"text\":\"$2\"}"; }
-  get() { local i R; for i in $(seq 1 40); do
-      R="$(curl -s -m 15 "$B/web/v1/$KEY/messages?after=0" -H "authorization: Bearer $1" | python3 -c 'import sys,json;print("\n".join(m["text"] for m in json.load(sys.stdin)["messages"] if m["direction"]=="out"))')"
+  get() { local i R RAW; for i in $(seq 1 40); do
+      RAW="$(curl -s -m 15 -w '\n%{http_code}' "$B/web/v1/$KEY/messages?after=0" -H "authorization: Bearer $1")"
+      R="$(printf '%s' "$RAW" | sed '$d' | python3 -c 'import sys,json
+try: print("\n".join(m["text"] for m in json.load(sys.stdin)["messages"] if m["direction"]=="out"))
+except Exception: print("")')"
+      [ "$(printf '%s' "$RAW" | tail -1)" = 200 ] || echo "    (poll http $(printf '%s' "$RAW" | tail -1): $(printf '%s' "$RAW" | sed '$d' | head -c 120))"
       if echo "$R" | grep -q "$2"; then echo "$R" | sed 's/^/    /'; return 0; fi; sleep 2; done
     echo "  TIMEOUT waiting for '$2'; texts so far:"; echo "$R" | sed 's/^/    /'; return 1; }
   CODE="$(curl -s -m 15 -X POST "$B/bots/$BOT/owner-code" -H "$J" -H "cookie: $CK" -d '{}' | jq_ '["code"]')"

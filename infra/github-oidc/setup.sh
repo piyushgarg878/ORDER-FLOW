@@ -39,6 +39,7 @@ cat > "$tmp/policy.json" <<JSON
 {"Version":"2012-10-17","Statement":[
  {"Sid":"ReadOnlyLookups","Effect":"Allow","Action":["ec2:DescribeInstances","ssm:DescribeInstanceInformation","ssm:GetCommandInvocation","ssm:ListCommandInvocations"],"Resource":"*"},
  {"Sid":"StartThisInstance","Effect":"Allow","Action":"ec2:StartInstances","Resource":"arn:aws:ec2:${REGION}:${ACCOUNT}:instance/${INSTANCE_ID}"},
+ {"Sid":"TempSecretHandoff","Effect":"Allow","Action":["ssm:PutParameter","ssm:DeleteParameter"],"Resource":"arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/order-flow/${GH_ENV}/tmp/*"},
  {"Sid":"RunShellOnThisInstance","Effect":"Allow","Action":"ssm:SendCommand","Resource":["arn:aws:ssm:${REGION}::document/AWS-RunShellScript","arn:aws:ec2:${REGION}:${ACCOUNT}:instance/${INSTANCE_ID}"]}]}
 JSON
 if aws iam get-role --role-name "$DEPLOY_ROLE" >/dev/null 2>&1; then
@@ -66,6 +67,12 @@ else
   EXISTING_ROLE="$(aws iam get-instance-profile --instance-profile-name "$PROFILE_NAME" --query 'InstanceProfile.Roles[0].RoleName' --output text)"
   aws iam attach-role-policy --role-name "$EXISTING_ROLE" --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
 fi
+
+# The instance may read the short-lived handoff parameters (used by the Configure server env workflow).
+cat > "$tmp/ec2policy.json" <<JSON
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"ssm:GetParameter","Resource":"arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/order-flow/${GH_ENV}/tmp/*"}]}
+JSON
+aws iam put-role-policy --role-name "${EXISTING_ROLE:-$EC2_ROLE}" --policy-name order-flow-secret-handoff --policy-document "file://$tmp/ec2policy.json"
 
 cat <<OUT
 

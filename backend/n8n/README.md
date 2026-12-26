@@ -12,7 +12,7 @@ The backend relays the reply to the customer through the channel adapter. Everyt
 
 | Path | What |
 |---|---|
-| `src/parse.js` | order text to proposed `{product_id, qty_milli}` lines (pure) |
+| `src/parse.js` | rule-based parser, the fallback when the ORDER-INTAKE-ENGINE cannot answer (pure) |
 | `src/handler.js` | commands, replies, owner and customer flow (pure, takes an `api`) |
 | `src/api.js` | signed calls to the backend |
 | `build.mjs` | bundles the three files into the Code nodes of the workflow JSON |

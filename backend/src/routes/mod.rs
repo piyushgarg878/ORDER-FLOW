@@ -2,6 +2,7 @@ mod auth_routes;
 mod bots;
 mod catalog;
 mod health;
+mod intake_route;
 mod internal;
 mod orders;
 mod web;
@@ -52,6 +53,7 @@ pub fn router(state: AppState) -> Router {
         .route("/webhooks/{channel}", post(webhooks::inbound))
         .route("/internal/send", post(internal::send))
         .route("/internal/context", post(orders::context))
+        .route("/internal/intake/parse", post(intake_route::parse))
         .route("/internal/orders", post(orders::create))
         .route("/internal/orders/decide", post(orders::decide))
         .route("/internal/owner/claim", post(orders::claim))

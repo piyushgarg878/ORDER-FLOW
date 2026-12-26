@@ -2,7 +2,8 @@ name: Configure server env
 
 # Manual. Fills /opt/order-flow/backend.env on the environment's server through the same
 # OIDC + SSM path as Deploy (ADR 040). Safe to re-run: generated keys are never overwritten.
-# Secret needed in the environment (Settings > Environments > dev > Secrets): DATABASE_URL.
+# Secrets in the environment (Settings > Environments > dev > Secrets): DATABASE_URL, and
+# INTAKE_API_KEY for the order-intake engine's language model (optional, ADR 066).
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +17,16 @@ on:
         type: choice
         options: [password, open]
         default: password
+      intake_provider:
+        description: "ORDER-INTAKE-ENGINE model provider (ADR 066). Leave as keep to change nothing."
+        type: choice
+        options: [keep, anthropic, openai]
+        default: keep
+      intake_model:
+        description: "Model id for the engine (a cheap one). Blank = provider default (anthropic) or keep current."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -39,6 +50,9 @@ jobs:
       COOKIE_SECURE: "true"
       AUTH_MODE: ${{ inputs.auth_mode }}
       PARAM_NAME: /order-flow/${{ inputs.environment }}/tmp/DATABASE_URL
+      INTAKE_PARAM_NAME: /order-flow/${{ inputs.environment }}/tmp/INTAKE_API_KEY
+      INTAKE_PROVIDER_IN: ${{ inputs.intake_provider }}
+      INTAKE_MODEL_IN: ${{ inputs.intake_model }}
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
@@ -79,18 +93,35 @@ jobs:
           rm -f "$f"
           echo "HAVE_DB=true" >> "$GITHUB_ENV"
 
+      - name: Hand over INTAKE_API_KEY (encrypted, short-lived)
+        env:
+          INTAKE_API_KEY: ${{ secrets.INTAKE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$INTAKE_API_KEY" ]; then
+            echo "No INTAKE_API_KEY secret in this environment; leaving any existing value untouched."
+            echo "HAVE_INTAKE=false" >> "$GITHUB_ENV"; exit 0
+          fi
+          echo "::add-mask::$INTAKE_API_KEY"
+          f="$(mktemp)"; chmod 600 "$f"; printf '%s' "$INTAKE_API_KEY" > "$f"
+          aws ssm put-parameter --name "$INTAKE_PARAM_NAME" --type SecureString --overwrite --value "file://$f" >/dev/null
+          rm -f "$f"
+          echo "HAVE_INTAKE=true" >> "$GITHUB_ENV"
+
       - name: Fill backend.env on the server
         run: |
           set -euo pipefail
           BUNDLE="$(tar -czf - deploy/configure-env.sh | base64 -w0)"
           param=""; [ "$HAVE_DB" = "true" ] && param="$PARAM_NAME"
+          iparam=""; [ "$HAVE_INTAKE" = "true" ] && iparam="$INTAKE_PARAM_NAME"
+          iprov=""; [ "$INTAKE_PROVIDER_IN" != "keep" ] && iprov="$INTAKE_PROVIDER_IN"
           jq -n --arg b "$BUNDLE" --arg p "$param" --arg r "$AWS_REGION" \
-            --arg pub "$PUBLIC_BASE_URL" --arg wh "$N8N_WEBHOOK_URL" --arg ao "$ALLOWED_ORIGINS" --arg cs "$COOKIE_SECURE" --arg am "$AUTH_MODE" '{
+            --arg pub "$PUBLIC_BASE_URL" --arg wh "$N8N_WEBHOOK_URL" --arg ao "$ALLOWED_ORIGINS" --arg cs "$COOKIE_SECURE" --arg am "$AUTH_MODE" --arg ip "$iparam" --arg iprov "$iprov" --arg imodel "$INTAKE_MODEL_IN" '{
             commands: [
               "set -e",
               "d=$(mktemp -d)",
               "echo \($b) | base64 -d | tar -xzf - -C $d",
-              "PUBLIC_BASE_URL=\($pub) N8N_WEBHOOK_URL=\($wh) ALLOWED_ORIGINS=\($ao) COOKIE_SECURE=\($cs) AUTH_MODE=\($am) SECRET_PARAM=\($p) AWS_REGION=\($r) bash $d/deploy/configure-env.sh; rc=$?; rm -rf $d; exit $rc"
+              "PUBLIC_BASE_URL=\($pub) N8N_WEBHOOK_URL=\($wh) ALLOWED_ORIGINS=\($ao) COOKIE_SECURE=\($cs) AUTH_MODE=\($am) INTAKE_PROVIDER=\($iprov) INTAKE_MODEL=\($imodel) INTAKE_SECRET_PARAM=\($ip) SECRET_PARAM=\($p) AWS_REGION=\($r) bash $d/deploy/configure-env.sh; rc=$?; rm -rf $d; exit $rc"
             ],
             executionTimeout: ["300"]
           }' > /tmp/params.json
@@ -108,4 +139,6 @@ jobs:
 
       - name: Remove the temporary parameter
         if: always()
-        run: aws ssm delete-parameter --name "$PARAM_NAME" >/dev/null 2>&1 || true
+        run: |
+          aws ssm delete-parameter --name "$PARAM_NAME" >/dev/null 2>&1 || true
+          aws ssm delete-parameter --name "$INTAKE_PARAM_NAME" >/dev/null 2>&1 || true

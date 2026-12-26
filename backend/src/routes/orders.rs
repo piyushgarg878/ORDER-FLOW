@@ -119,6 +119,8 @@ struct CreateReq {
     channel: String,
     conversation_id: String,
     customer_name: Option<String>,
+    /// ORDER-INTAKE-ENGINE parse this order came from (kept as metadata); must belong to the same bot.
+    intake_parse_id: Option<Uuid>,
     items: Vec<ItemReq>,
 }
 
@@ -234,8 +236,9 @@ async fn insert(
     .await?;
     let (number,) = seq.ok_or_else(|| AppError::NotFound("Unknown bot".into()))?;
     let res = sqlx::query_as::<_, OrderRow>(&format!(
-        "INSERT INTO orders (id, bot_id, number, event_id, channel, conversation_id, customer_name, items, total_minor, currency)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING {ORDER_COLS}"
+        "INSERT INTO orders (id, bot_id, number, event_id, channel, conversation_id, customer_name, items, total_minor, currency, intake_parse_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+                 (SELECT id FROM intake_parses WHERE id = $11 AND bot_id = $2)) RETURNING {ORDER_COLS}"
     ))
     .bind(Uuid::new_v4())
     .bind(r.bot_id)
@@ -247,6 +250,7 @@ async fn insert(
     .bind(sqlx::types::Json(&lines))
     .bind(total)
     .bind(CURRENCY)
+    .bind(r.intake_parse_id)
     .fetch_one(&mut *tx)
     .await;
     match res {

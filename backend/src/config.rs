@@ -21,6 +21,8 @@ pub struct Config {
     pub auth_open: bool,
     /// Header carrying the real client IP behind the Cloudflare Tunnel (ADR 055).
     pub client_ip_header: String,
+    /// ORDER-INTAKE-ENGINE's language model (ADR 066). None = off, rules only.
+    pub intake: Option<crate::order_intake_engine::IntakeConfig>,
 }
 
 impl Config {
@@ -50,6 +52,7 @@ impl Config {
             client_ip_header: opt("CLIENT_IP_HEADER")
                 .unwrap_or_else(|| "cf-connecting-ip".into())
                 .to_ascii_lowercase(),
+            intake: crate::order_intake_engine::IntakeConfig::from_env()?,
         })
     }
 }

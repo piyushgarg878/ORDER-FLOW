@@ -47,6 +47,17 @@ if [ -n "${SECRET_PARAM:-}" ]; then
 elif has DATABASE_URL "$BACKEND"; then echo "DATABASE_URL: kept"
 else echo "DATABASE_URL: MISSING (add the DATABASE_URL secret to the environment and run again)"; fi
 
+# 3b. ORDER-INTAKE-ENGINE language model (ADR 066). All optional: without a key the engine is off and
+# the rule-based parser handles orders. The API key comes from its own short-lived SecureString.
+for n in INTAKE_PROVIDER INTAKE_MODEL; do
+  if [ -n "${!n:-}" ]; then store "$n" "${!n}" "$BACKEND"; echo "$n: set"; fi
+done
+if [ -n "${INTAKE_SECRET_PARAM:-}" ]; then
+  val="$(aws ssm get-parameter --name "$INTAKE_SECRET_PARAM" --with-decryption --query Parameter.Value --output text --region "${AWS_REGION:?}")"
+  store INTAKE_API_KEY "$val" "$BACKEND"; unset val; echo "INTAKE_API_KEY: set"
+elif has INTAKE_API_KEY "$BACKEND"; then echo "INTAKE_API_KEY: kept"
+else echo "INTAKE_API_KEY: not set (engine off, rules only)"; fi
+
 chmod 600 "$BACKEND" "$SHARED"
 
 # 4. The container reads its env file only when it is created: recreate it so changes take effect.

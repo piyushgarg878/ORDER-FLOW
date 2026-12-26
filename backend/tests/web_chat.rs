@@ -133,6 +133,7 @@ async fn web_chat_end_to_end() {
         telegram_api_base: "http://127.0.0.1:1".into(),
         auth_open: false,
         client_ip_header: "cf-connecting-ip".into(),
+        intake: None,
     };
     let st = build_state(cfg).await.unwrap();
     sqlx::query("TRUNCATE accounts CASCADE")

@@ -42,6 +42,7 @@ async fn main() -> anyhow::Result<()> {
 
     tokio::spawn(dispatcher::run(st.clone()));
     tokio::spawn(orderflow::channel::web::purge_loop(st.db.clone()));
+    tokio::spawn(orderflow::order_intake_engine::purge_loop(st.db.clone()));
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "listening");
     axum::serve(listener, routes::router(st))

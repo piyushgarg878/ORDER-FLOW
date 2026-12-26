@@ -92,7 +92,23 @@ async function handle(envelope, api) {
 async function placeOrder(text, envelope, ctx, api, who, channel, conv) {
   const reply = (t) => ({ reply: { text: t } });
   if (!ctx.products.length) return reply(menuText(ctx));
-  const { lines, problems } = parseOrder(text, ctx.products);
+  // ORDER-INTAKE-ENGINE (LLM reader, ADR 065 to 070) first. Any failure or a "fallback" status
+  // degrades to the rule-based parser, so ordering keeps working without the model.
+  let lines, problems, parseId = null;
+  let sr = null;
+  try {
+    sr = await api.intake({
+      bot_id: envelope.bot_id, event_id: String(envelope.event_id), channel, conversation_id: conv,
+      customer_name: who, input: { type: 'text', text },
+    });
+  } catch (e) { sr = null; }
+  if (sr && (sr.status === 'ok' || sr.status === 'unclear')) {
+    lines = sr.lines; problems = sr.problems; parseId = sr.parse_id;
+  } else {
+    const rules = parseOrder(text, ctx.products);
+    lines = rules.lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qty_milli }));
+    problems = rules.problems;
+  }
   if (problems.length || !lines.length) {
     const head = problems.length
       ? 'I could not place that order yet:\n' + problems.map((p) => '- ' + problemText(p)).join('\n')
@@ -105,7 +121,8 @@ async function placeOrder(text, envelope, ctx, api, who, channel, conv) {
     channel,
     conversation_id: conv,
     customer_name: who,
-    items: lines.map((l) => ({ product_id: l.product.id, qty_milli: l.qty_milli })),
+    intake_parse_id: parseId,
+    items: lines.map((l) => ({ product_id: l.product_id, qty_milli: l.qty_milli })),
   });
   const o = r.order;
   const body = o.items.map((l) => '- ' + lineText(l, o.currency)).join('\n');

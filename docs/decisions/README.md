@@ -70,3 +70,10 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [062](062-owner-confirmation-via-paired-chat.md) | Owner confirms from a chat paired with a one-time code | Accepted |
 | [063](063-order-idempotency-and-failure-handling.md) | Order idempotency and failure handling | Accepted |
 | [064](064-order-smoke-task-on-the-box.md) | Server-ops task proves the live order chain with a throwaway shop | Accepted |
+| [065](065-order-intake-engine-module-name-and-boundary.md) | ORDER-INTAKE-ENGINE: a separate module that reads customer input | Accepted |
+| [066](066-model-provider-configurable-key-via-secure-path.md) | Model provider and model are configuration; key via the secure server path | Accepted |
+| [067](067-model-proposes-code-validates-and-converts.md) | Model returns items only; code resolves, converts units and validates | Accepted |
+| [068](068-model-output-is-untrusted-and-prompt-injection.md) | Model output is untrusted; prompt-injection defence | Accepted |
+| [069](069-input-types-and-where-speech-plugs-in.md) | Input type field now, speech-to-text later | Accepted |
+| [070](070-failure-modes-fallback-and-cost-limits.md) | Failure modes, fallback and cost limits | Accepted |
+| [071](071-parse-storage-metadata-and-retention.md) | Every parse is stored with metadata; raw text kept 90 days | Accepted |

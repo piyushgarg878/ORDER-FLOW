@@ -1,5 +1,5 @@
 # 037. Deploy over SSH with a versioned script, health check and rollback
-Status: Accepted · Date: 2026-12-25
+Status: Superseded by 038 (SSH replaced by SSM; script, health check and rollback stay) · Date: 2026-12-25
 ## Context
 The deploy must reach one EC2 box, pull a specific image, and never leave it broken. Server changes must be documented, and secrets must stay out of git and logs.
 ## Options

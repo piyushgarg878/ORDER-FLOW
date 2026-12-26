@@ -52,3 +52,4 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [036](036-dev-environment-first-production-later.md) | EC2 box is the `dev` environment; `production` later | Accepted |
 | [037](037-ssh-deploy-with-health-check-rollback.md) | Deploy over SSH with versioned script, health check, rollback | Superseded by 038 (access method) |
 | [038](038-deploy-via-ssm-with-github-oidc.md) | Deploy through AWS SSM with GitHub OIDC instead of SSH | Accepted |
+| [039](039-backend-hostname-api-eightbytes-space.md) | Backend public hostname: api.eightbytes.space | Accepted |

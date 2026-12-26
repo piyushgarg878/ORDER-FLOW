@@ -9,6 +9,11 @@ INSTANCE_ID="${1:?usage: setup.sh <instance-id> <region> [github-env]}"
 REGION="${2:?usage: setup.sh <instance-id> <region> [github-env]}"
 GH_ENV="${3:-dev}"
 REPO="piyushgarg878/ORDER-FLOW"
+# GitHub now puts numeric ids in the OIDC "sub" claim for repos like this one:
+#   repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:<env>
+# The older name-only form is allowed too, so the role works whichever a repo uses.
+OWNER_ID=118986313
+REPO_ID=1506030165
 DEPLOY_ROLE="order-flow-github-deploy"
 EC2_ROLE="order-flow-ec2-ssm"
 export AWS_DEFAULT_REGION="$REGION"
@@ -28,7 +33,7 @@ cat > "$tmp/trust.json" <<JSON
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"${OIDC_ARN}"},
  "Action":"sts:AssumeRoleWithWebIdentity",
  "Condition":{"StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com",
-  "token.actions.githubusercontent.com:sub":"repo:${REPO}:environment:${GH_ENV}"}}}]}
+  "token.actions.githubusercontent.com:sub":["repo:${REPO}:environment:${GH_ENV}","repo:piyushgarg878@${OWNER_ID}/ORDER-FLOW@${REPO_ID}:environment:${GH_ENV}"]}}}]}
 JSON
 cat > "$tmp/policy.json" <<JSON
 {"Version":"2012-10-17","Statement":[

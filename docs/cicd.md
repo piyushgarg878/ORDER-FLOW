@@ -40,7 +40,7 @@ On your Mac with the AWS CLI signed in as an admin:
 
     ./infra/github-oidc/setup.sh <instance-id> <region>
 
-It (a) adds GitHub as an OIDC identity provider, (b) creates role `order-flow-github-deploy` that only `repo:piyushgarg878/ORDER-FLOW:environment:dev` can assume, allowed to describe instances, start **that** instance and run shell commands on **that** instance, and (c) makes sure the instance has a role with `AmazonSSMManagedInstanceCore` so the SSM agent (preinstalled on Amazon Linux 2023) can register. It prints the values below. It is safe to re-run.
+It (a) adds GitHub as an OIDC identity provider, (b) creates role `order-flow-github-deploy` that only this repo's `dev` environment can assume (both the name and the numeric-id forms of the OIDC `sub` claim are accepted), allowed to describe instances, start **that** instance and run shell commands on **that** instance, and (c) makes sure the instance has a role with `AmazonSSMManagedInstanceCore` so the SSM agent (preinstalled on Amazon Linux 2023) can register. It prints the values below. It is safe to re-run.
 
 ### 2. GitHub environment (you do this)
 Settings > Environments > New environment, name exactly `dev`, no required reviewers. Under **Environment variables** (variables, not secrets; none are sensitive) add:

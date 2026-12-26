@@ -11,6 +11,9 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = Config::from_env()?;
+    if cfg.auth_open {
+        tracing::warn!("AUTH_MODE=open: ANY email and password can sign in as one shared dev account. Temporary, dev only (ADR 043). Never enable with real data.");
+    }
     let bind = cfg.bind_addr.clone();
     let st = build_state(cfg).await?;
 

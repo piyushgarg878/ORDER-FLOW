@@ -57,6 +57,9 @@ function withProgress(b: Store["bots"][number]): Bot {
 }
 
 export const mockClient: ApiClient = {
+  async authMode() {
+    return { open: false };
+  },
   async login(email, password) {
     if (password.length < 8) throw new ApiError(401, "Invalid email or password");
     const s = load();

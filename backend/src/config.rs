@@ -16,6 +16,9 @@ pub struct Config {
     pub allowed_origins: Vec<String>,
     pub cookie_secure: bool,
     pub telegram_api_base: String,
+    /// TEMPORARY dev-only switch (ADR 043): `AUTH_MODE=open` lets any email and password
+    /// sign in as one shared dev account. Off unless explicitly set; never set in production.
+    pub auth_open: bool,
 }
 
 impl Config {
@@ -39,6 +42,9 @@ impl Config {
             cookie_secure: opt("COOKIE_SECURE").map(|v| v != "false").unwrap_or(true),
             telegram_api_base: opt("TELEGRAM_API_BASE")
                 .unwrap_or_else(|| "https://api.telegram.org".into()),
+            auth_open: opt("AUTH_MODE")
+                .map(|v| v.eq_ignore_ascii_case("open"))
+                .unwrap_or(false),
         })
     }
 }

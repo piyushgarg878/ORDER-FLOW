@@ -2,6 +2,7 @@
 # Small, named, repeatable server tasks, run as root through SSM by .github/workflows/server-ops.yml.
 #   status        read-only health picture (no secrets)
 #   tunnel-route  publish api.eightbytes.space through the Cloudflare tunnel -> localhost:8080
+#   retire-old-frontend  remove the on-box-build `frontend` service from the main compose file (CI deploys it now)
 #   n8n-env       pass the HMAC secret and the two code-node settings into the n8n container, restart n8n
 # Every change keeps a timestamped backup, validates before applying, and is safe to run twice.
 set -euo pipefail
@@ -52,6 +53,30 @@ PY
   systemctl restart cloudflared-order-flow; sleep 5; systemctl is-active cloudflared-order-flow
 }
 
+task_retire_old_frontend() {
+  local f="$BASE/docker-compose.yml"
+  if ! grep -q '^  frontend:' "$f"; then echo "no old frontend service in $f"; return 0; fi
+  cp -p "$f" "$f.bak.$(ts)"
+  python3 - "$f" <<'PY'
+import sys, re
+p = sys.argv[1]
+lines = open(p).read().split("\n")
+out, skipping = [], False
+for l in lines:
+    if re.match(r"^  frontend:\s*$", l):
+        skipping = True; continue
+    if skipping and re.match(r"^  \S", l):   # next sibling service at the same indent
+        skipping = False
+    if skipping and re.match(r"^\S", l):    # next top-level key
+        skipping = False
+    if not skipping:
+        out.append(l)
+open(p, "w").write("\n".join(out))
+PY
+  cd "$BASE"
+  docker compose config -q && echo "compose file valid, old frontend service removed"
+}
+
 task_n8n_env() {
   local f="$BASE/docker-compose.yml"
   if grep -q 'ORDERFLOW_HMAC_SECRET' "$f"; then echo "compose already passes ORDERFLOW_HMAC_SECRET"; else
@@ -83,5 +108,6 @@ case "$TASK" in
   status) task_status ;;
   tunnel-route) task_tunnel_route ;;
   n8n-env) task_n8n_env ;;
+  retire-old-frontend) task_retire_old_frontend ;;
   *) echo "unknown task: $TASK"; exit 2 ;;
 esac

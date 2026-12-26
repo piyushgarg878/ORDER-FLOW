@@ -15,6 +15,7 @@ on:
     inputs:
       environment: { type: string, required: true }
       sha: { type: string, required: true }
+      service: { type: string, required: false, default: all }
   workflow_dispatch:
     inputs:
       environment:
@@ -23,9 +24,14 @@ on:
         options: [dev]
         default: dev
       sha:
-        description: Full commit SHA whose image to deploy (must already be built)
+        description: Full commit SHA whose images to deploy (must already be built)
         type: string
         required: true
+      service:
+        description: Which service
+        type: choice
+        options: [all, backend, frontend]
+        default: all
 
 permissions:
   contents: read
@@ -88,35 +94,42 @@ jobs:
           echo "::error::SSM agent never came online. Check the instance profile (AmazonSSMManagedInstanceCore) and outbound HTTPS."
           exit 1
 
-      - name: Deploy ${{ inputs.sha }} to ${{ inputs.environment }}
+      - name: Deploy ${{ inputs.service }} at ${{ inputs.sha }} to ${{ inputs.environment }}
         if: steps.cfg.outputs.ready == 'true'
         env:
           IMAGE_SHA: ${{ inputs.sha }}
+          SERVICE: ${{ inputs.service }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/order-flow-backend:${IMAGE_SHA}"
-          # Bundle the compose file and deploy script from this exact commit.
-          BUNDLE="$(tar -czf - -C . backend/docker-compose.yml deploy/deploy-backend.sh | base64 -w0)"
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          # Bundle the compose files and deploy script from this exact commit.
+          BUNDLE="$(tar -czf - -C . backend/docker-compose.yml frontend/docker-compose.yml deploy/deploy-service.sh | base64 -w0)"
+          # Backend first; the frontend is only deployed if it succeeded.
+          RUN=""
+          for svc in backend frontend; do
+            if [ "$SERVICE" = all ] || [ "$SERVICE" = "$svc" ]; then
+              RUN="$RUN GHCR_TOKEN=$GHCR_TOKEN bash \$d/deploy/deploy-service.sh $svc ghcr.io/${OWNER}/order-flow-${svc}:${IMAGE_SHA} &&"
+            fi
+          done
           # The token is short-lived (it dies when this run ends) and read-only for packages.
-          # It is written to a file, not the command line, and the server script uses it for one login.
-          jq -n --arg b "$BUNDLE" --arg img "$IMAGE" --arg tok "$GHCR_TOKEN" '{
+          # It goes in a params file, not the command line, and the server script uses it for one login each.
+          jq -n --arg b "$BUNDLE" --arg run "${RUN% &&}" '{
             commands: [
               "set -e",
               "d=$(mktemp -d)",
               "echo \($b) | base64 -d | tar -xzf - -C $d",
-              "mkdir -p /opt/order-flow/backend",
-              "install -m 644 $d/backend/docker-compose.yml /opt/order-flow/backend/docker-compose.yml",
-              "GHCR_TOKEN=\($tok) bash $d/deploy/deploy-backend.sh \($img); rc=$?; rm -rf $d; exit $rc"
+              "for s in backend frontend; do mkdir -p /opt/order-flow/$s; install -m 644 $d/$s/docker-compose.yml /opt/order-flow/$s/docker-compose.yml; done",
+              "set +e; (\($run)); rc=$?; rm -rf $d; exit $rc"
             ],
-            executionTimeout: ["600"]
+            executionTimeout: ["900"]
           }' > /tmp/params.json
           CMD_ID="$(aws ssm send-command --instance-ids "$INSTANCE_ID" \
-            --document-name AWS-RunShellScript --comment "deploy ${IMAGE_SHA:0:12} (${{ inputs.environment }})" \
+            --document-name AWS-RunShellScript --comment "deploy $SERVICE ${IMAGE_SHA:0:12} (${{ inputs.environment }})" \
             --parameters file:///tmp/params.json --query Command.CommandId --output text)"
           rm -f /tmp/params.json
           echo "SSM command: $CMD_ID"
-          for i in $(seq 1 80); do
+          for i in $(seq 1 180); do
             status="$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)"
             case "$status" in Success|Failed|Cancelled|TimedOut) break ;; esac
             sleep 5

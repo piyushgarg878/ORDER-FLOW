@@ -7,3 +7,4 @@
 - AES-256-GCM token vault; webhook secrets stored hashed.
 - Dockerfile and compose (192 MB cap), example n8n echo workflow.
 - ADRs 027 to 031.
+- Telegram adapter retries a call once after a network failure or timeout (ADR 045).

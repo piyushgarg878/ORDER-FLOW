@@ -9,6 +9,7 @@
 #   n8n-env       pass the HMAC secret and the two code-node settings into the n8n container, restart n8n
 #   n8n-import    import backend/n8n/order-intake-workflow.json into n8n, activate it, retire the old echo workflow, restart n8n, probe the webhook
 #   n8n-status    list n8n workflows and probe the inbound webhook path (HTTP codes only)
+#   order-smoke   run a test shop through the live chain (web chat -> backend -> n8n -> backend); test data only, needs the temporary open sign-in (ADR 043)
 # Every change keeps a timestamped backup, validates before applying, and is safe to run twice.
 set -euo pipefail
 
@@ -178,6 +179,31 @@ task_n8n_import() {
   task_n8n_status
 }
 
+task_order_smoke() {
+  # Drives the real chain on the box with a throwaway shop. Prints chat texts only, never secrets.
+  local B=http://127.0.0.1:8080 J='Content-Type: application/json' CK BOT KEY OWN CUS CODE
+  CK="$(curl -s -i -m 15 -X POST "$B/auth/login" -H "$J" -d '{"email":"qa@example.test","password":"qa-test-pass-1"}' | grep -i '^set-cookie' | head -1 | sed 's/^[^:]*: *//;s/;.*//' | tr -d '\r')"
+  [ -n "$CK" ] || { echo "sign-in failed: the temporary open sign-in (ADR 043) must be on"; return 1; }
+  jq_() { python3 -c "import sys,json;print(json.load(sys.stdin)$1)"; }
+  BOT="$(curl -s -m 15 -X POST "$B/bots" -H "$J" -H "cookie: $CK" -d "{\"name\":\"QA smoke $(ts)\",\"botType\":\"order_flow\"}" | jq_ '["id"]')"
+  KEY="$(curl -s -m 15 -X POST "$B/bots/$BOT/web" -H "$J" -H "cookie: $CK" -d '{"title":"QA","greeting":"hi","color":"#2563eb","allowedOrigins":[]}' | jq_ '["publicKey"]')"
+  curl -s -m 15 -o /dev/null -X POST "$B/bots/$BOT/products" -H "$J" -H "cookie: $CK" -d '{"name":"Atta","unit":"kg","priceMinor":4500}'
+  curl -s -m 15 -o /dev/null -X POST "$B/bots/$BOT/products" -H "$J" -H "cookie: $CK" -d '{"name":"Doodh","aliases":["milk"],"unit":"packet","priceMinor":3000}'
+  sess() { curl -s -m 15 -X POST "$B/web/v1/$KEY/session" | jq_ '["token"]'; }
+  OWN="$(sess)"; CUS="$(sess)"
+  say() { curl -s -m 15 -o /dev/null -X POST "$B/web/v1/$KEY/messages" -H "$J" -H "authorization: Bearer $1" -d "{\"text\":\"$2\"}"; }
+  get() { local i R; for i in $(seq 1 40); do
+      R="$(curl -s -m 15 "$B/web/v1/$KEY/messages?after=0" -H "authorization: Bearer $1" | python3 -c 'import sys,json;print("\n".join(m["text"] for m in json.load(sys.stdin)["messages"] if m["direction"]=="out"))')"
+      if echo "$R" | grep -q "$2"; then echo "$R" | sed 's/^/    /'; return 0; fi; sleep 2; done
+    echo "  TIMEOUT waiting for '$2'; texts so far:"; echo "$R" | sed 's/^/    /'; return 1; }
+  CODE="$(curl -s -m 15 -X POST "$B/bots/$BOT/owner-code" -H "$J" -H "cookie: $CK" -d '{}' | jq_ '["code"]')"
+  say "$OWN" "/owner $CODE"; echo "owner pairing:"; get "$OWN" "Done"
+  say "$CUS" "2 kg atta, 1 milk"; echo "customer order:"; get "$CUS" "received"
+  echo "owner notification:"; get "$OWN" "New order"
+  say "$OWN" "yes 1"; echo "customer after owner confirms:"; get "$CUS" "is confirmed"
+  echo "ORDER SMOKE OK (test shop id $BOT, safe to ignore)"
+}
+
 case "$TASK" in
   status) task_status ;;
   tunnel-route) task_tunnel_route ;;
@@ -188,5 +214,6 @@ case "$TASK" in
   login-probe) task_login_probe ;;
   n8n-import) task_n8n_import ;;
   n8n-status) task_n8n_status ;;
+  order-smoke) task_order_smoke ;;
   *) echo "unknown task: $TASK"; exit 2 ;;
 esac

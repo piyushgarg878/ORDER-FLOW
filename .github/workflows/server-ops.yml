@@ -1,0 +1,78 @@
+name: Server ops
+
+# Manual, named server tasks through the same OIDC + SSM path as Deploy (ADR 041).
+#   status        read-only picture of containers, tunnel, health, resources (no secrets)
+#   tunnel-route  publish api.eightbytes.space through the Cloudflare tunnel
+#   n8n-env       pass the HMAC secret and code-node settings into n8n, restart n8n
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev]
+        default: dev
+      task:
+        description: What to run
+        type: choice
+        options: [status, tunnel-route, n8n-env]
+        default: status
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: ops-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-ops-${{ inputs.environment }}
+
+      - name: Start the instance if it is stopped, wait for SSM
+        run: |
+          set -euo pipefail
+          s="$(aws ec2 describe-instances --instance-ids "$INSTANCE_ID" --query 'Reservations[0].Instances[0].State.Name' --output text)"
+          if [ "$s" = "stopping" ]; then aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID"; s=stopped; fi
+          [ "$s" = "stopped" ] && aws ec2 start-instances --instance-ids "$INSTANCE_ID" >/dev/null
+          aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+          for i in $(seq 1 36); do
+            ping="$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$INSTANCE_ID" --query 'InstanceInformationList[0].PingStatus' --output text 2>/dev/null || true)"
+            [ "$ping" = "Online" ] && { echo "SSM agent online"; exit 0; }
+            sleep 10
+          done
+          echo "::error::SSM agent never came online"; exit 1
+
+      - name: Run ${{ inputs.task }}
+        env:
+          TASK: ${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          BUNDLE="$(tar -czf - deploy/server-ops.sh | base64 -w0)"
+          jq -n --arg b "$BUNDLE" --arg t "$TASK" '{
+            commands: ["set -e", "d=$(mktemp -d)", "echo \($b) | base64 -d | tar -xzf - -C $d",
+                       "bash $d/deploy/server-ops.sh \($t); rc=$?; rm -rf $d; exit $rc"],
+            executionTimeout: ["300"]
+          }' > /tmp/params.json
+          CMD_ID="$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+            --comment "server-ops $TASK (${{ inputs.environment }})" --parameters file:///tmp/params.json --query Command.CommandId --output text)"
+          rm -f /tmp/params.json
+          for i in $(seq 1 60); do
+            status="$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in Success|Failed|Cancelled|TimedOut) break ;; esac
+            sleep 5
+          done
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+            --query '{status:Status,out:StandardOutputContent,err:StandardErrorContent}' --output text | sed 's/\\n/\n/g'
+          [ "$status" = "Success" ] || { echo "::error::$TASK ended with status $status"; exit 1; }

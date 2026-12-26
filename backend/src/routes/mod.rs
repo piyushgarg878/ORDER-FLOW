@@ -2,6 +2,8 @@ mod auth_routes;
 mod bots;
 mod health;
 mod internal;
+mod web;
+mod web_admin;
 mod webhooks;
 
 use axum::{
@@ -28,6 +30,14 @@ pub fn router(state: AppState) -> Router {
         .route("/bots/{id}", get(bots::get))
         .route("/bots/{id}/telegram/link", post(bots::telegram_link))
         .route("/bots/{id}/telegram/token", post(bots::telegram_token))
+        .route(
+            "/bots/{id}/web",
+            get(web_admin::get)
+                .post(web_admin::create)
+                .patch(web_admin::update),
+        )
+        .route("/bots/{id}/web/rotate-key", post(web_admin::rotate))
+        .merge(web::router())
         .route("/webhooks/{channel}", post(webhooks::inbound))
         .route("/internal/send", post(internal::send))
         .layer(middleware::from_fn_with_state(state.clone(), origin_check))
@@ -44,7 +54,9 @@ async fn origin_check(
     next: Next,
 ) -> Result<Response, AppError> {
     let unsafe_method = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-    if unsafe_method && !st.cfg.allowed_origins.is_empty() {
+    // The public chat endpoints check the origin per shop themselves (ADR 053).
+    let public_chat = req.uri().path().starts_with("/web/v1/");
+    if unsafe_method && !public_chat && !st.cfg.allowed_origins.is_empty() {
         if let Some(origin) = req
             .headers()
             .get(header::ORIGIN)

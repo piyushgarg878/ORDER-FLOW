@@ -17,7 +17,7 @@ pub const BOT_TYPES: &[BotType] = &[
         name: "Order-flow bot",
         description:
             "Takes customer orders (text or voice), checks stock, confirms, and alerts the owner.",
-        channels: &["telegram"],
+        channels: &["telegram", "web"],
         status: "available",
     },
     BotType {

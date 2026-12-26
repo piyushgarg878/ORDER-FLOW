@@ -19,6 +19,8 @@ pub struct AppState {
     /// Wakes the dispatcher when a webhook stores a new event.
     pub wake: Arc<Notify>,
     pub login_limiter: Arc<LoginLimiter>,
+    /// Public web chat limits (ADR 055).
+    pub web_limiter: Arc<crate::limits::RateLimiter>,
     /// Hash verified for unknown emails so response time does not reveal them.
     pub dummy_hash: Arc<String>,
 }

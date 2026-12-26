@@ -11,9 +11,9 @@ Customer ◄─ Telegram ◄─ adapter.send_reply ◄─ {"reply":{"text"}} ◄
                                       └──────── POST /internal/send ◄──────┘ (signed)
 ```
 
-## Channel adapters (how to add WhatsApp)
+## Channel adapters (how to add one)
 
-Core code only knows the `ChannelAdapter` trait and the normalized `Message` (`src/channel/mod.rs`). To add a channel: create `src/channel/<name>.rs` implementing the trait, add one `.register(...)` line in `Registry::with_defaults`, and list the channel in the bot type's `channels` (`src/bot_types.rs`). The webhook route, link flow, dispatcher and n8n payload need no change. Telegram is `src/channel/telegram.rs`.
+Core code only knows the `ChannelAdapter` trait and the normalized `Message` (`src/channel/mod.rs`). To add a channel: create `src/channel/<name>.rs` implementing the trait, add one `.register(...)` line in `Registry::with_defaults`, and list the channel in the bot type's `channels` (`src/bot_types.rs`). The webhook route, link flow, dispatcher and n8n payload need no change. Telegram is `src/channel/telegram.rs`; the web chat widget is `src/channel/web.rs` with its public routes in `src/routes/web.rs` (design: `docs/web-chat-widget.md`, ADRs 052 to 056).
 
 ## Endpoints
 
@@ -27,6 +27,9 @@ Matches the frontend contract (`frontend/src/lib/api/types.ts`); the Next.js `/a
 | `GET /bots`, `POST /bots`, `GET /bots/{id}` | Always scoped to the signed-in account; other accounts get 404 |
 | `POST /bots/{id}/telegram/token` | Link with a BotFather token (works today) |
 | `POST /bots/{id}/telegram/link` | One-tap managed bot link: 501 until the Managed Bots spike (ADR 031) |
+| `POST /bots/{id}/web`, `GET`, `PATCH`, `POST /bots/{id}/web/rotate-key` | Set up the web chat channel: returns public key, embed snippet and chat link; settings (allowed sites, title, greeting, colour) |
+| `GET /web/v1/widget.js`, `GET /web/v1/{key}/chat` | Public: the embeddable script and the shareable chat page |
+| `/web/v1/{key}/config`, `/session`, `/messages` | Public visitor API (CORS for allowed sites only, rate limited, Bearer visitor token) |
 | `POST /webhooks/{channel}` | Public; authenticated by the per-bot secret header |
 | `POST /internal/send` | n8n to backend, HMAC-signed |
 
@@ -41,6 +44,10 @@ Backend to n8n: `POST N8N_WEBHOOK_URL` with headers `X-OrderFlow-Timestamp` and 
 ```
 
 n8n answers 2xx. If the body is `{"reply":{"text":"..."}}` the backend relays it to the customer. Otherwise n8n can reply later with `POST /internal/send` `{"bot_id","conversation_id","text"}` signed the same way. Delivery is at-least-once: make workflows idempotent on `event_id`. A ready example is in [`n8n/echo-workflow.json`](n8n/echo-workflow.json) (see [`n8n/README.md`](n8n/README.md)).
+
+## Web chat widget
+
+After linking, a shop pastes the snippet from `GET /bots/{id}/web` into its site, or shares the chat link. Sites must be listed in `allowedOrigins` first (default: none, so only the hosted chat link works). Optional env var `CLIENT_IP_HEADER` (default `cf-connecting-ip`) names the header with the real visitor IP for rate limiting behind the Cloudflare Tunnel. Visitor sessions idle 30 days are purged hourly.
 
 ## Run locally
 

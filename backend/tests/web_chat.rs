@@ -534,6 +534,20 @@ async fn web_chat_end_to_end() {
     assert_eq!(statuses, vec![202, 202, 202, 202, 202, 429]);
 
     // --- failure state is reported to the widget ---
+    // Let the dispatcher finish every queued event first; otherwise its final 'done'
+    // update can land after our injected 'failed' (flaky in CI, which has a real database).
+    for _ in 0..100 {
+        let (pending,): (i64,) = sqlx::query_as(
+            "SELECT count(*) FROM inbound_events WHERE channel = 'web' AND status = 'pending'",
+        )
+        .fetch_one(&st.db)
+        .await
+        .unwrap();
+        if pending == 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
     sqlx::query("UPDATE inbound_events SET status = 'failed' WHERE channel = 'web' AND message->>'text' = 'silent 4'")
         .execute(&st.db).await.unwrap();
     let r: Value = api

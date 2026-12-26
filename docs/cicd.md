@@ -54,6 +54,9 @@ Settings > Environments > New environment, name exactly `dev`, no required revie
 Until all three exist, the deploy job skips itself with a warning instead of failing. The old `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_KNOWN_HOSTS` secrets are no longer used; delete them if you created them.
 
 ### 3. One-time server setup
+**Easiest: the "Configure server env" workflow** (ADR 040). Add the environment **secret** `DATABASE_URL` (the Neon connection string) to `dev`, re-run `./infra/github-oidc/setup.sh <instance-id> <region>` once (it adds two small IAM permissions for the temporary secret handoff), then Actions > Configure server env > Run workflow. It fills `backend.env` for you: generated keys are only created when missing and never overwritten, nothing secret is printed. Back up `TOKEN_ENC_KEY` off the server afterwards. It does not edit the n8n container settings (the `ORDERFLOW_HMAC_SECRET` copy lands in `.env`, but n8n's compose file must pass it and the two env vars below through, then `docker compose up -d n8n`).
+
+**Manual alternative** with `bin/set-secret`:
 On the box (the repo checkout at `/opt/order-flow/repo` follows `dev`). `bin/set-secret` now takes an optional target file and can generate or copy secrets without ever showing them:
 
     cd /opt/order-flow

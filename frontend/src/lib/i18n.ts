@@ -28,6 +28,7 @@ const en = {
   demoNote: "Demo mode: any email and a password of 8+ characters works.",
   safe: "Your shop data stays private to you.",
   loginFailed: "Login failed",
+  openBanner: "Test mode: any email and password signs you in. Use test data only.",
   // bots
   greet: "Hello",
   greetSub: "Here’s where your bots stand today.",
@@ -121,6 +122,7 @@ const hi: Record<Key, string> = {
   demoNote: "डेमो मोड: कोई भी ईमेल और 8+ अक्षर का पासवर्ड चलेगा।",
   safe: "आपकी दुकान का डेटा सिर्फ़ आपका है।",
   loginFailed: "लॉग इन नहीं हो पाया",
+  openBanner: "टेस्ट मोड: कोई भी ईमेल और पासवर्ड चलेगा। केवल टेस्ट डेटा इस्तेमाल करें।",
   greet: "नमस्ते",
   greetSub: "आज आपके बॉट की स्थिति।",
   yourBots: "आपके बॉट",

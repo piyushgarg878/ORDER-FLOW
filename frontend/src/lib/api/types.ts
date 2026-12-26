@@ -42,6 +42,8 @@ export class ApiError extends Error {
 }
 
 export interface ApiClient {
+  /** True while the backend runs the temporary open sign-in mode (ADR 043). */
+  authMode(): Promise<{ open: boolean }>;
   login(email: string, password: string): Promise<User>;
   logout(): Promise<void>;
   me(): Promise<User | null>;

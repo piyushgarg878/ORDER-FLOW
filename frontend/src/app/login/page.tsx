@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChatPreview } from "@/components/ChatPreview";
 import { Icon, Logo } from "@/components/Icons";
 import { PrefToggles } from "@/components/PrefToggles";
@@ -15,6 +15,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openMode, setOpenMode] = useState(false);
+
+  useEffect(() => {
+    api.authMode().then((m) => setOpenMode(m.open));
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +70,12 @@ export default function LoginPage() {
             <h2 className="text-[34px]">{t("welcome")}</h2>
             <p className="mu mt-1.5">{t("loginSub")}</p>
           </div>
+          {openMode && (
+            <div className="alert" role="status">
+              <Icon name="alert" size={20} />
+              <span>{t("openBanner")}</span>
+            </div>
+          )}
           <form onSubmit={submit} className="flex flex-col gap-4">
             <div>
               <label className="lbl" htmlFor="em">{t("email")}</label>
@@ -72,7 +83,7 @@ export default function LoginPage() {
             </div>
             <div>
               <label className="lbl" htmlFor="pw">{t("password")}</label>
-              <input id="pw" className="input" type="password" required minLength={8} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input id="pw" className="input" type="password" required minLength={openMode ? undefined : 8} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
               <p className="mu mt-1.5 text-sm">{t("pwHint")}</p>
             </div>
             {error && (

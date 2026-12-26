@@ -19,6 +19,7 @@ use crate::{error::AppError, state::AppState};
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health::health))
+        .route("/auth/mode", get(auth_routes::mode))
         .route("/auth/login", post(auth_routes::login))
         .route("/auth/logout", post(auth_routes::logout))
         .route("/me", get(auth_routes::me))

@@ -37,6 +37,9 @@ for n in PUBLIC_BASE_URL N8N_WEBHOOK_URL ALLOWED_ORIGINS COOKIE_SECURE; do
   store "$n" "${!n:?$n not provided}" "$BACKEND"; echo "$n: set"
 done
 
+# 2b. Optional: AUTH_MODE (open = TEMPORARY any-credentials sign-in, ADR 043; password = normal).
+if [ -n "${AUTH_MODE:-}" ]; then store AUTH_MODE "$AUTH_MODE" "$BACKEND"; echo "AUTH_MODE: $AUTH_MODE"; fi
+
 # 3. DATABASE_URL from a short-lived SecureString, if provided.
 if [ -n "${SECRET_PARAM:-}" ]; then
   val="$(aws ssm get-parameter --name "$SECRET_PARAM" --with-decryption --query Parameter.Value --output text --region "${AWS_REGION:?}")"
@@ -45,4 +48,11 @@ elif has DATABASE_URL "$BACKEND"; then echo "DATABASE_URL: kept"
 else echo "DATABASE_URL: MISSING (add the DATABASE_URL secret to the environment and run again)"; fi
 
 chmod 600 "$BACKEND" "$SHARED"
+
+# 4. The container reads its env file only when it is created: recreate it so changes take effect.
+img="$(cat "$BASE/backend/current_image" 2>/dev/null || true)"
+if [ -n "$img" ] && [ -f "$BASE/backend/docker-compose.yml" ]; then
+  BACKEND_IMAGE="$img" BACKEND_ENV_FILE="$BACKEND" docker compose -p order-flow-backend -f "$BASE/backend/docker-compose.yml" up -d --force-recreate --no-build >/dev/null
+  echo "backend recreated to pick up the new settings"
+fi
 echo "backend.env keys: $(cut -d= -f1 "$BACKEND" | tr '\n' ' ')"

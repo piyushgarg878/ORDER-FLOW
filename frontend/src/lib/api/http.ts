@@ -13,6 +13,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const httpClient: ApiClient = {
+  authMode: () => call<{ open: boolean }>("GET", "/auth/mode").catch(() => ({ open: false })),
   login: (email, password) => call("POST", "/auth/login", { email, password }),
   logout: () => call("POST", "/auth/logout"),
   me: () => call("GET", "/me"),

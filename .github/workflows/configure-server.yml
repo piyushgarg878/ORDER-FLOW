@@ -11,6 +11,11 @@ on:
         type: choice
         options: [dev]
         default: dev
+      auth_mode:
+        description: "Sign-in mode. open = TEMPORARY dev only: any email and password signs in (ADR 043)"
+        type: choice
+        options: [password, open]
+        default: password
 
 permissions:
   contents: read
@@ -32,6 +37,7 @@ jobs:
       N8N_WEBHOOK_URL: https://n8n.eightbytes.space/webhook/orderflow-inbound
       ALLOWED_ORIGINS: https://agentflow.eightbytes.space
       COOKIE_SECURE: "true"
+      AUTH_MODE: ${{ inputs.auth_mode }}
       PARAM_NAME: /order-flow/${{ inputs.environment }}/tmp/DATABASE_URL
     steps:
       - uses: actions/checkout@v4
@@ -79,12 +85,12 @@ jobs:
           BUNDLE="$(tar -czf - deploy/configure-env.sh | base64 -w0)"
           param=""; [ "$HAVE_DB" = "true" ] && param="$PARAM_NAME"
           jq -n --arg b "$BUNDLE" --arg p "$param" --arg r "$AWS_REGION" \
-            --arg pub "$PUBLIC_BASE_URL" --arg wh "$N8N_WEBHOOK_URL" --arg ao "$ALLOWED_ORIGINS" --arg cs "$COOKIE_SECURE" '{
+            --arg pub "$PUBLIC_BASE_URL" --arg wh "$N8N_WEBHOOK_URL" --arg ao "$ALLOWED_ORIGINS" --arg cs "$COOKIE_SECURE" --arg am "$AUTH_MODE" '{
             commands: [
               "set -e",
               "d=$(mktemp -d)",
               "echo \($b) | base64 -d | tar -xzf - -C $d",
-              "PUBLIC_BASE_URL=\($pub) N8N_WEBHOOK_URL=\($wh) ALLOWED_ORIGINS=\($ao) COOKIE_SECURE=\($cs) SECRET_PARAM=\($p) AWS_REGION=\($r) bash $d/deploy/configure-env.sh; rc=$?; rm -rf $d; exit $rc"
+              "PUBLIC_BASE_URL=\($pub) N8N_WEBHOOK_URL=\($wh) ALLOWED_ORIGINS=\($ao) COOKIE_SECURE=\($cs) AUTH_MODE=\($am) SECRET_PARAM=\($p) AWS_REGION=\($r) bash $d/deploy/configure-env.sh; rc=$?; rm -rf $d; exit $rc"
             ],
             executionTimeout: ["300"]
           }' > /tmp/params.json

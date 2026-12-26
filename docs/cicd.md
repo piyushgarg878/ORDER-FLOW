@@ -124,3 +124,7 @@ Changelog lines for the server README (use the date of the run): `tunnel-route`:
 Both services follow the same path: CI copies `frontend/docker-compose.yml` to `/opt/order-flow/frontend/`, the script pulls `order-flow-frontend:<sha>`, starts it on `127.0.0.1:3000` (the tunnel already points `agentflow.eightbytes.space` there), waits for `/` to answer, and rolls back on failure. Run `Server ops > retire-old-frontend` once so the old on-box-build `frontend` service in `/opt/order-flow/docker-compose.yml` cannot start by accident (it would fight for port 3000). To redeploy or roll back one service: Actions > Deploy > Run workflow, pick the SHA and `service`.
 
 Server README changelog line: `<date>: Frontend now runs from a CI-built image (frontend/docker-compose.yml, port 3000) deployed by GitHub Actions; removed the old frontend build service from docker-compose.yml. See ADR 042.`
+
+## Temporary open sign-in (dev only)
+ADR 043. Turn on: Actions > Configure server env > `auth_mode: open`. Turn off: run it again with `auth_mode: password` (the default). The backend is recreated automatically so it takes effect. While it is on, any email and password signs in as one shared account, the login page shows a banner and the backend logs a warning. The site is public, so keep test data only, and switch it off before any real seller data or production.
+Server README changelog line: `<date>: Backend AUTH_MODE set to <open|password> via the Configure server env workflow (ADR 043).`

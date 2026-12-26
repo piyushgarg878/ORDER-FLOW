@@ -69,3 +69,4 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [061](061-llm-proposes-code-commits-for-orders.md) | Parser proposes, code prices and commits; rule-based parser first | Accepted |
 | [062](062-owner-confirmation-via-paired-chat.md) | Owner confirms from a chat paired with a one-time code | Accepted |
 | [063](063-order-idempotency-and-failure-handling.md) | Order idempotency and failure handling | Accepted |
+| [064](064-order-smoke-task-on-the-box.md) | Server-ops task proves the live order chain with a throwaway shop | Accepted |

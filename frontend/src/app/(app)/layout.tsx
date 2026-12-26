@@ -52,7 +52,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </Link>
         <div className="flex items-center gap-2">
           <PrefToggles onInk />
-          <button type="button" className="tg" onClick={logout} aria-label={t("logout")} style={{ background: "rgba(255,255,255,.08)", borderColor: "rgba(255,255,255,.22)", color: "var(--onink)" }}>
+          <button type="button" className="tg" onClick={logout} aria-label={t("logout")} style={{ background: "var(--ov)", borderColor: "var(--ovb)", color: "var(--onink)" }}>
             <Icon name="logout" size={20} />
           </button>
         </div>
@@ -73,13 +73,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <span key={s.label} className="nav" aria-disabled="true">
               <Icon name={s.icon} />
               <span>{t(s.label)}</span>
-              <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "rgba(255,255,255,.12)", color: "var(--onink)" }}>{t("soon")}</span>
+              <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "var(--ov)", color: "var(--onink)" }}>{t("soon")}</span>
             </span>
           ))}
         </nav>
         <div className="mt-auto flex flex-col gap-3.5">
           <PrefToggles onInk />
-          <div className="flex items-center gap-2.5 rounded-2xl p-3" style={{ background: "rgba(255,255,255,.07)" }}>
+          <div className="flex items-center gap-2.5 rounded-2xl p-3" style={{ background: "var(--ov)" }}>
             <span className="inline-flex h-[38px] w-[38px] flex-none items-center justify-center rounded-full font-bold" style={{ background: "var(--ac)", color: "var(--onac)" }}>{initial}</span>
             <span className="min-w-0 truncate text-sm" title={user.email}>{user.email}</span>
           </div>

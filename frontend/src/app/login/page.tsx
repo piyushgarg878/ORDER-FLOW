@@ -38,8 +38,8 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <section className="ink relative flex flex-col gap-7 overflow-hidden px-6 py-10 lg:w-[600px] lg:flex-none lg:px-16 lg:py-14">
-        <div aria-hidden="true" className="absolute -bottom-36 -right-36 h-[420px] w-[420px] rounded-full" style={{ background: "var(--ac)" }} />
-        <div aria-hidden="true" className="absolute -top-24 right-28 hidden h-[200px] w-[200px] rounded-full border-2 lg:block" style={{ borderColor: "rgba(255,255,255,.18)" }} />
+        <div aria-hidden="true" className="absolute -bottom-36 -right-36 h-[420px] w-[420px] rounded-full" style={{ background: "var(--acs)" }} />
+        <div aria-hidden="true" className="absolute -top-24 right-28 hidden h-[200px] w-[200px] rounded-full border-2 lg:block" style={{ borderColor: "var(--ovb)" }} />
         <div className="relative flex items-center gap-2.5 text-xl font-bold">
           <Logo />
           {t("brand")}
@@ -51,14 +51,14 @@ export default function LoginPage() {
         <ul className="relative hidden max-w-[440px] flex-col gap-4 text-lg lg:flex">
           {(["b1", "b2", "b3"] as const).map((k, i) => (
             <li key={k} className="flex items-start gap-3.5">
-              <span className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[10px]" style={{ background: "rgba(255,255,255,.1)", color: "var(--ac)" }}>
+              <span className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[10px]" style={{ background: "var(--ovh)", color: "var(--ac)" }}>
                 <Icon name={(["chat", "check", "alert"] as const)[i]} size={18} />
               </span>
               <span>{t(k)}</span>
             </li>
           ))}
         </ul>
-        <div className="relative mt-auto hidden max-w-[360px] rounded-[22px] p-[18px] lg:block" style={{ background: "rgba(10,30,26,.55)", border: "1px solid rgba(255,255,255,.14)" }}>
+        <div className="relative mt-auto hidden max-w-[360px] rounded-[22px] p-[18px] lg:block" style={{ background: "var(--sf)", border: "1px solid var(--ovb)" }}>
           <ChatPreview />
         </div>
       </section>

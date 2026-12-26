@@ -10,7 +10,7 @@ import type { WebChannel, WebSettings } from "@/lib/api/types";
 const ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const EMPTY: WebSettings = { allowedOrigins: [], title: "", greeting: "", color: "" };
-const SWATCHES = ["#12332D", "#E8832A", "#2563EB", "#7C3AED", "#DB2777", "#16A34A"];
+const SWATCHES = ["#18181B", "#4F46E5", "#2563EB", "#0D9488", "#DB2777", "#EA580C"];
 
 /** Seller-facing web chat settings: link, embed snippet, allowed sites, look (ADR 058). */
 export function WebChatPanel({ botId, botName, onEnabled }: { botId: string; botName: string; onEnabled: () => void }) {
@@ -79,7 +79,7 @@ export function WebChatPanel({ botId, botName, onEnabled }: { botId: string; bot
     </div>
   );
 
-  const accent = COLOR_RE.test(form.color) ? form.color : "#12332D";
+  const accent = COLOR_RE.test(form.color) ? form.color : "#4F46E5";
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex min-w-0 flex-col gap-5">

@@ -6,6 +6,7 @@
 //! [`Registry::with_defaults`]; nothing in core changes.
 
 pub mod telegram;
+pub mod web;
 
 use std::{collections::HashMap, sync::Arc};
 
@@ -139,7 +140,9 @@ impl Registry {
     }
 
     /// The adapters shipped today. Add new channels here.
-    pub fn with_defaults(telegram_api_base: &str) -> Self {
-        Self::new().register(Arc::new(telegram::TelegramAdapter::new(telegram_api_base)))
+    pub fn with_defaults(telegram_api_base: &str, db: sqlx::PgPool) -> Self {
+        Self::new()
+            .register(Arc::new(telegram::TelegramAdapter::new(telegram_api_base)))
+            .register(Arc::new(web::WebAdapter::new(db)))
     }
 }

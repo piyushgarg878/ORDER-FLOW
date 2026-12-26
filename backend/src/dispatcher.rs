@@ -39,6 +39,32 @@ pub async fn load_credentials(
     })
 }
 
+/// Store a normalized message in the inbox (deduped) and wake the dispatcher.
+/// Shared by every channel's inbound route. Returns true when the event was new.
+pub async fn enqueue_event(
+    st: &AppState,
+    bot_id: Uuid,
+    channel: &str,
+    msg: &Message,
+) -> Result<bool, sqlx::Error> {
+    let inserted = sqlx::query(
+        "INSERT INTO inbound_events (id, bot_id, channel, event_id, message)
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (bot_id, channel, event_id) DO NOTHING",
+    )
+    .bind(Uuid::new_v4())
+    .bind(bot_id)
+    .bind(channel)
+    .bind(&msg.event_id)
+    .bind(sqlx::types::Json(msg))
+    .execute(&st.db)
+    .await?
+    .rows_affected();
+    if inserted > 0 {
+        st.wake.notify_one();
+    }
+    Ok(inserted > 0)
+}
+
 #[derive(sqlx::FromRow)]
 struct Claimed {
     id: Uuid,

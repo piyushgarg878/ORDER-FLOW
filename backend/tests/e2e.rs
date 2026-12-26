@@ -100,6 +100,7 @@ async fn full_path_telegram_to_n8n_and_back() {
         cookie_secure: false,
         telegram_api_base: tg_url,
         auth_open: false,
+        client_ip_header: "cf-connecting-ip".into(),
     };
     let st = build_state(cfg).await.unwrap();
     sqlx::query("TRUNCATE accounts CASCADE")

@@ -59,3 +59,8 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [043](043-temporary-open-signin-dev-only.md) | Temporary open sign-in on the dev site (accepted risk, expiry) | Accepted (temporary) |
 | [044](044-n8n-workflow-import-via-server-ops.md) | Import and activate n8n workflows with a server-ops task | Accepted |
 | [045](045-friendly-api-errors-and-telegram-retry.md) | Friendly API errors in the UI and one retry on Telegram calls | Accepted |
+| [052](052-web-chat-channel-and-transport.md) | Web chat is a ChannelAdapter, JSON over HTTPS with short polling | Accepted |
+| [053](053-public-shop-key-and-origin-allowlist.md) | Per-shop public key, origin allow-list, hosted chat page | Accepted |
+| [054](054-anonymous-visitor-sessions.md) | Anonymous visitors: opaque hashed session token scoped to the shop | Accepted |
+| [055](055-web-chat-abuse-protection.md) | Abuse protection for the public chat endpoints | Accepted |
+| [056](056-widget-served-by-backend-no-build.md) | Widget is one dependency-free script served by the backend | Accepted |

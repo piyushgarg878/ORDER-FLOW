@@ -5,6 +5,7 @@ pub mod config;
 pub mod crypto;
 pub mod dispatcher;
 pub mod error;
+pub mod limits;
 pub mod routes;
 pub mod state;
 
@@ -28,12 +29,13 @@ pub async fn build_state(cfg: Config) -> anyhow::Result<AppState> {
         .await?;
     sqlx::migrate!("./migrations").run(&db).await?;
     Ok(AppState {
-        db,
+        db: db.clone(),
         vault: Vault::from_base64(&cfg.token_enc_key)?,
-        channels: Registry::with_defaults(&cfg.telegram_api_base),
+        channels: Registry::with_defaults(&cfg.telegram_api_base, db),
         http: reqwest::Client::builder().build()?,
         wake: Arc::new(tokio::sync::Notify::new()),
         login_limiter: Arc::new(LoginLimiter::new()),
+        web_limiter: Arc::new(limits::RateLimiter::new()),
         dummy_hash: Arc::new(auth::hash_password(&crypto::random_token())?),
         cfg: Arc::new(cfg),
     })

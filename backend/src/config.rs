@@ -19,6 +19,8 @@ pub struct Config {
     /// TEMPORARY dev-only switch (ADR 043): `AUTH_MODE=open` lets any email and password
     /// sign in as one shared dev account. Off unless explicitly set; never set in production.
     pub auth_open: bool,
+    /// Header carrying the real client IP behind the Cloudflare Tunnel (ADR 055).
+    pub client_ip_header: String,
 }
 
 impl Config {
@@ -45,6 +47,9 @@ impl Config {
             auth_open: opt("AUTH_MODE")
                 .map(|v| v.eq_ignore_ascii_case("open"))
                 .unwrap_or(false),
+            client_ip_header: opt("CLIENT_IP_HEADER")
+                .unwrap_or_else(|| "cf-connecting-ip".into())
+                .to_ascii_lowercase(),
         })
     }
 }

@@ -5,7 +5,7 @@ use axum::{
 };
 use uuid::Uuid;
 
-use crate::{crypto::sha256_hex, error::AppError, state::AppState};
+use crate::{crypto::sha256_hex, dispatcher::enqueue_event, error::AppError, state::AppState};
 
 /// One endpoint for every channel: `/webhooks/{channel}` (ADR 009, 022, 027).
 /// Verify, parse into the normalized Message, store, answer fast. The
@@ -40,20 +40,6 @@ pub async fn inbound(
         return Ok(StatusCode::OK);
     };
 
-    let inserted = sqlx::query(
-        "INSERT INTO inbound_events (id, bot_id, channel, event_id, message)
-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (bot_id, channel, event_id) DO NOTHING",
-    )
-    .bind(Uuid::new_v4())
-    .bind(bot_id)
-    .bind(&channel)
-    .bind(&msg.event_id)
-    .bind(sqlx::types::Json(&msg))
-    .execute(&st.db)
-    .await?
-    .rows_affected();
-    if inserted > 0 {
-        st.wake.notify_one();
-    }
+    enqueue_event(&st, bot_id, &channel, &msg).await?;
     Ok(StatusCode::OK)
 }

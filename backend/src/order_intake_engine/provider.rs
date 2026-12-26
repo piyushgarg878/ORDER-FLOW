@@ -124,7 +124,10 @@ impl Llm for Anthropic {
 }
 
 /// Any server that speaks the OpenAI chat-completions API with structured outputs.
+/// `openrouter` adds OpenRouter's routing rule so only endpoints that support
+/// structured outputs are used (ADR 072).
 pub struct OpenAiCompatible {
+    pub openrouter: bool,
     pub http: reqwest::Client,
     pub base: String,
     pub key: String,
@@ -135,7 +138,11 @@ pub struct OpenAiCompatible {
 #[async_trait]
 impl Llm for OpenAiCompatible {
     fn name(&self) -> &'static str {
-        "openai"
+        if self.openrouter {
+            "openrouter"
+        } else {
+            "openai"
+        }
     }
     async fn extract(
         &self,
@@ -143,15 +150,20 @@ impl Llm for OpenAiCompatible {
         user: &str,
         schema: &Value,
     ) -> Result<(Value, Usage), LlmError> {
-        let body = json!({
+        let mut body = json!({
             "model": self.model, "temperature": 0, "max_tokens": 700,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "record_items", "strict": true, "schema": schema}},
         });
+        let mut headers = vec![("authorization", format!("Bearer {}", self.key))];
+        if self.openrouter {
+            body["provider"] = json!({"require_parameters": true});
+            headers.push(("x-title", "ORDER-FLOW".into()));
+        }
         let v = post(
             &self.http,
             &format!("{}/v1/chat/completions", self.base),
-            &[("authorization", format!("Bearer {}", self.key))],
+            &headers,
             &body,
             self.timeout,
         )

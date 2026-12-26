@@ -36,7 +36,7 @@ Per message: one model call with at most 200 catalog lines plus 500 characters i
 
 ## Operating it
 1. Add the GitHub environment secret `INTAKE_API_KEY` (Settings, Environments, dev, Secrets).
-2. Run Actions, Configure server env, choosing `intake_provider` and optionally `intake_model`. The backend restarts with the new settings.
+2. Run Actions, Configure server env, choosing `intake_provider` (`openrouter` for Piyush's setup, ADR 072) and `intake_model` (for example `google/gemini-2.5-flash-lite`). The backend restarts with the new settings.
 3. Check with Server ops `order-smoke`; the parse rows show `llm_called`, model and tokens.
 To turn it off, run the workflow after deleting the secret and clearing the provider (rules take over), or ask for a provider reset.
 

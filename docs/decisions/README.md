@@ -77,3 +77,4 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [069](069-input-types-and-where-speech-plugs-in.md) | Input type field now, speech-to-text later | Accepted |
 | [070](070-failure-modes-fallback-and-cost-limits.md) | Failure modes, fallback and cost limits | Accepted |
 | [071](071-parse-storage-metadata-and-retention.md) | Every parse is stored with metadata; raw text kept 90 days | Accepted |
+| [072](072-openrouter-as-model-provider.md) | OpenRouter as the model provider | Accepted |

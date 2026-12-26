@@ -2,6 +2,8 @@
 # Small, named, repeatable server tasks, run as root through SSM by .github/workflows/server-ops.yml.
 #   status        read-only health picture (no secrets)
 #   tunnel-route  publish api.eightbytes.space through the Cloudflare tunnel -> localhost:8080
+#   backend-logs  last 80 lines of the backend container log (it never logs secrets)
+#   login-probe   send a bogus login to the backend, the frontend proxy and the public URL; prints HTTP codes only
 #   retire-old-frontend  remove the on-box-build `frontend` service from the main compose file (CI deploys it now)
 #   n8n-env       pass the HMAC secret and the two code-node settings into the n8n container, restart n8n
 # Every change keeps a timestamped backup, validates before applying, and is safe to run twice.
@@ -51,6 +53,21 @@ PY
   # DNS route needs the login cert of the user who ran `cloudflared tunnel login`.
   sudo -u ec2-user -H cloudflared tunnel route dns order-flow "$host" 2>&1 | sed 's/^/dns: /' || true
   systemctl restart cloudflared-order-flow; sleep 5; systemctl is-active cloudflared-order-flow
+}
+
+task_backend_logs() {
+  docker logs --tail 80 "$(docker ps -q --filter name=backend-backend | head -1)" 2>&1 | sed 's/^/  /'
+}
+
+task_login_probe() {
+  local body='{"email":"probe@invalid.example","password":"not-a-real-password"}' u
+  for u in http://127.0.0.1:8080/auth/login http://127.0.0.1:3000/api/auth/login https://agentflow.eightbytes.space/api/auth/login https://api.eightbytes.space/auth/login; do
+    printf '%s  ->  ' "$u"
+    curl -s -m 10 -o /tmp/probe.out -w '%{http_code} ' -H 'Content-Type: application/json' -d "$body" "$u" || printf '000 '
+    head -c 120 /tmp/probe.out 2>/dev/null | tr '\n' ' '; echo
+  done
+  rm -f /tmp/probe.out
+  echo "expected for a wrong login: 401 'Not signed in' on all four (404/502/000 means that hop is broken)"
 }
 
 task_retire_old_frontend() {
@@ -109,5 +126,7 @@ case "$TASK" in
   tunnel-route) task_tunnel_route ;;
   n8n-env) task_n8n_env ;;
   retire-old-frontend) task_retire_old_frontend ;;
+  backend-logs) task_backend_logs ;;
+  login-probe) task_login_probe ;;
   *) echo "unknown task: $TASK"; exit 2 ;;
 esac

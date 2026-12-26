@@ -9,3 +9,6 @@ Three phases, each shippable on its own.
 3. Live: start Business Verification and App Review in parallel with phase 1 (they are the long pole), then switch the app to Live and open "Connect WhatsApp" to shops.
 ## Reason and trade-offs
 Engineering is never blocked on Meta's queue, and nothing is built twice because the adapter is identical in all phases; only the way the token arrives changes. Until phase 3, WhatsApp is shown as "coming soon" for non-testers (bot type descriptor, ADR 019). Piyush needs a Meta business portfolio and a legal business identity for verification; that is his step, not ours.
+
+## Update 2026-12-26
+Checked against Meta's Tech Provider page: Business Verification of the business that owns the app comes first and gates App Review; App Review needs an app icon, privacy policy URL, app category, a video of a message sent from the app and received in WhatsApp, and a video of creating a template (a recording using the API setup cURL script and WhatsApp Manager is accepted instead). Piyush has no portfolio or registered entity yet, so phase 3 cannot start; steps are in `docs/whatsapp-shop-connect.md`. Phases 1 and 2 need no verification. Deferred by ADR 051.

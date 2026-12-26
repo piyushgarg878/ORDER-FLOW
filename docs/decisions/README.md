@@ -64,3 +64,4 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [048](048-whatsapp-token-storage-and-link-state.md) | WhatsApp credentials in bot_channels, encrypted business token | Proposed |
 | [049](049-whatsapp-cost-and-24h-window.md) | WhatsApp cost model and 24h window handling | Proposed |
 | [050](050-whatsapp-rollout-and-meta-requirements.md) | WhatsApp rollout: test number, sandbox, then Tech Provider and App Review | Proposed |
+| [051](051-defer-whatsapp-shops-pay-meta-directly.md) | Defer WhatsApp for now; shops pay Meta directly | Accepted |

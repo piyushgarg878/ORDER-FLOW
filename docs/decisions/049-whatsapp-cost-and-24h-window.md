@@ -9,3 +9,6 @@ Checked against Meta's pricing page (updated 2026-12-15). Since 2026-10-01 Meta 
 Option 2. `send_reply` for WhatsApp checks the window. Outside it, the reply is dropped with a typed error (`WindowClosed`) that core records, unless the caller names a template. v1 sends only replies (customer writes first), so expected cost per shop is zero up to 1,000 replies a month, then roughly 0.1 to 0.3 US cents each in India. Templates (for example "your order is confirmed") are a later, opt-in feature, each approved by Meta first.
 ## Reason and trade-offs
 Cost is bounded and visible: we record `pricing.category` and `billable` from status webhooks per message and show the shop its usage. Risk: Meta changes prices quarterly and has changed them in each of the last four quarters, so rates are never hard-coded; only the free-tier and window behaviour are encoded, and ADR 049 is re-read when Meta's pricing page changes. Our own cost is only the EC2 box we already run.
+
+## Update 2026-12-26
+Who pays: shops pay Meta directly, accepted by Piyush (ADR 051). With coexistence, messages the shop types in its phone app stay free; only our Cloud API sends are priced.

@@ -1,6 +1,6 @@
 # WhatsApp shop-connect: design
 
-Status: Proposed (design only, nothing built). Decisions: [ADR 046 to 050](decisions/README.md). Sibling of the Telegram adapter ([ADR 027](decisions/027-channel-adapter-pattern.md)).
+Status: Proposed and **deprioritised** (ADR 051): design only, nothing built, simpler channels first. Decisions: [ADR 046 to 050](decisions/README.md). Sibling of the Telegram adapter ([ADR 027](decisions/027-channel-adapter-pattern.md)).
 
 ## The idea in one paragraph
 On Telegram a shop makes its own bot and gives us (or lets us create) a token. WhatsApp has no equivalent, so we run **one Meta app** and each shop connects **its own number** to it through Meta's **Embedded Signup**, a pop-up where the shop logs in with Facebook, picks or creates a business, and verifies its phone number by SMS or call. The shop keeps owning the number and pays Meta directly. Our backend then receives the shop's messages at one webhook URL and finds the shop by the number's `phone_number_id`.
@@ -52,10 +52,32 @@ Meta status webhooks (delivered, failed, pricing category) ─► backend, store
 - Ours: unchanged EC2 box, a few more webhook requests. Business verification and App Review cost time, not money.
 - A shop answering 3,000 customer messages a month in India: 2,000 billable at $0.0014, about $2.80.
 
-## Open questions for Piyush
-1. Do shops already use the **WhatsApp Business app** on those numbers? If yes we need coexistence onboarding (shop keeps the phone app and our bot together); if the numbers are fresh, plain Cloud API is simpler. Note a number moved to Cloud API stops working in the normal WhatsApp app unless coexistence is used.
-2. Who owns the Meta side: do you have a Meta business portfolio and a legal business identity to start **Business Verification** for the platform? It is the slowest step.
-3. Do you accept shops paying Meta directly (recommended, ADR 046), rather than us billing them?
+## Answers so far (2026-12-26)
+1. Shops likely use the WhatsApp Business app, so coexistence is the default onboarding path (ADR 046 update): shop keeps its phone app, our bot runs beside it.
+2. Piyush has no Meta business portfolio or registered business entity yet. Steps below.
+3. Shops pay Meta directly (accepted, ADR 051).
+
+## What Piyush needs to do for Meta verification
+Only needed when WhatsApp goes live for real shops. Dev and sandbox work needs none of it.
+1. **A legal business to verify.** Meta verifies a business, not a person: it matches the legal name and registration number to an official record, or you upload a document. Meta offers business types including sole proprietorship, partnership and private company. Which registration fits (and is cheapest) depends on your country; ask an accountant. Documents Meta lists as acceptable: a registration or incorporation certificate, business licence, government tax registration, or a business bank statement or utility bill as supporting proof. For India, guides name the GST certificate, certificate of incorporation or business PAN (third-party sources, not Meta's own list; Meta's upload screen shows the exact accepted types).
+2. **A public website on HTTPS** for the business (name, address, phone must match the documents) and a **privacy policy URL**. The app needs these too.
+3. **Create a Meta business portfolio** (business.facebook.com) with the exact legal name and address, and a Meta developer account.
+4. **Create the Meta app** with the WhatsApp use case and link it to that portfolio.
+5. **Run Business Verification** in Meta Business Suite, Security Centre: choose the use case, business type, enter legal name and number, upload a document if no match, confirm connection by email, phone or domain. Meta publishes no review time; third-party guides say days to a couple of weeks, longer after a rejection.
+6. **Tech Provider onboarding** in the app dashboard, then **App Review** for advanced access to `whatsapp_business_messaging` and `whatsapp_business_management`: app icon, category, privacy policy, a video of a message sent and received, a video of creating a template.
+7. After approval, switch the app to Live and onboard shops. Limit: 10 new shop accounts per rolling 7 days, rising to 200 after verification, review and access verification.
+
+Without a legal entity the shortcut is a **Business Solution Provider** that already holds this status (for example Twilio, 360dialog): shops connect through their Embedded Signup, we call their API. Trade-off: their fee on top of Meta's, and one more vendor. Not verified here; compare rates before choosing.
+
+## Other channels instead of WhatsApp (for the coordinator's channel review)
+| Channel | Verification needed | Cost | Fit |
+|---|---|---|---|
+| Telegram (built) | None | Free | Works today; customers must have Telegram |
+| Web order link or QR code per shop (hosted page, no app) | None | Hosting only | Works for any customer phone; needs a small frontend page and fits the existing normalized `Message` path |
+| Email to a shop address | None | Near zero | Slow, but trivial to add; weak for chatty orders |
+| SMS | Sender registration (India has DLT rules) | Per message | Reaches everyone, but paid and regulated |
+| Instagram or Messenger | Same Meta verification | Free-ish | No gain over WhatsApp |
+Recommendation: Telegram plus a web order link first; return to WhatsApp, directly or through a BSP, once a legal entity exists and shops ask for it.
 
 ## Verify in the spike (not confirmed from docs)
 Business token lifetime and refresh; exact coexistence steps; webhook field list to subscribe (`messages` expected); Meta's current rate for the shops' countries.

@@ -2,6 +2,7 @@
 # Small, named, repeatable server tasks, run as root through SSM by .github/workflows/server-ops.yml.
 #   status        read-only health picture (no secrets)
 #   tunnel-route  publish api.eightbytes.space through the Cloudflare tunnel -> localhost:8080
+#   frontend-mode which API mode the running frontend image was built with (mock or http)
 #   backend-logs  last 80 lines of the backend container log (it never logs secrets)
 #   login-probe   send a bogus login to the backend, the frontend proxy and the public URL; prints HTTP codes only
 #   retire-old-frontend  remove the on-box-build `frontend` service from the main compose file (CI deploys it now)
@@ -53,6 +54,18 @@ PY
   # DNS route needs the login cert of the user who ran `cloudflared tunnel login`.
   sudo -u ec2-user -H cloudflared tunnel route dns order-flow "$host" 2>&1 | sed 's/^/dns: /' || true
   systemctl restart cloudflared-order-flow; sleep 5; systemctl is-active cloudflared-order-flow
+}
+
+task_frontend_mode() {
+  local c; c="$(docker ps -q --filter name=frontend-frontend | head -1)"
+  [ -n "$c" ] || { echo "no running frontend container"; return 1; }
+  echo "image: $(docker inspect --format '{{.Config.Image}}' "$c")"
+  echo "created: $(docker inspect --format '{{.Created}}' "$c")"
+  # The mock client lives in the bundle only when it was built in mock mode (dead code is removed otherwise).
+  local n; n="$(docker exec "$c" sh -c 'grep -rl "orderflow.mock.v1" .next/static .next/server 2>/dev/null | wc -l')"
+  echo "files containing the mock client: $n   (0 = built in http mode, >0 = mock mode)"
+  echo "files calling /api/auth/login: $(docker exec "$c" sh -c 'grep -rl "/auth/login" .next/static 2>/dev/null | wc -l')"
+  echo "deployed frontend image tag file: $(cat "$BASE/frontend/current_image" 2>/dev/null)"
 }
 
 task_backend_logs() {
@@ -127,6 +140,7 @@ case "$TASK" in
   n8n-env) task_n8n_env ;;
   retire-old-frontend) task_retire_old_frontend ;;
   backend-logs) task_backend_logs ;;
+  frontend-mode) task_frontend_mode ;;
   login-probe) task_login_probe ;;
   *) echo "unknown task: $TASK"; exit 2 ;;
 esac

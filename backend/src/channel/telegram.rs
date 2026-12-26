@@ -27,13 +27,21 @@ impl TelegramAdapter {
     /// Call a Bot API method. Errors never contain the URL, which embeds the token.
     async fn call(&self, token: &str, method: &str, body: Value) -> Result<Value, ChannelError> {
         let url = format!("{}/bot{}/{}", self.api_base, token, method);
-        let resp = self
-            .http
-            .post(url)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| ChannelError::Upstream(e.without_url().to_string()))?;
+        // One retry on a network failure or timeout (nothing reached Telegram's API logic yet).
+        // Safe for every method we use: getMe, setWebhook and deleteWebhook are idempotent, and a
+        // timed-out sendMessage is rare enough that a duplicate beats a lost reply.
+        let mut attempt = 0;
+        let resp = loop {
+            attempt += 1;
+            match self.http.post(&url).json(&body).send().await {
+                Ok(r) => break r,
+                Err(e) if attempt < 2 => {
+                    tracing::warn!(method, error = %e.without_url(), "telegram call failed, retrying once");
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+                Err(e) => return Err(ChannelError::Upstream(e.without_url().to_string())),
+            }
+        };
         let status = resp.status();
         let v: Value = resp.json().await.map_err(|e| {
             ChannelError::Upstream(format!("bad response ({status}): {}", e.without_url()))

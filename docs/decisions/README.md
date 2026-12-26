@@ -58,3 +58,4 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [042](042-frontend-on-the-box-built-in-ci.md) | Frontend runs on the EC2 box from a CI-built image | Accepted |
 | [043](043-temporary-open-signin-dev-only.md) | Temporary open sign-in on the dev site (accepted risk, expiry) | Accepted (temporary) |
 | [044](044-n8n-workflow-import-via-server-ops.md) | Import and activate n8n workflows with a server-ops task | Accepted |
+| [045](045-friendly-api-errors-and-telegram-retry.md) | Friendly API errors in the UI and one retry on Telegram calls | Accepted |

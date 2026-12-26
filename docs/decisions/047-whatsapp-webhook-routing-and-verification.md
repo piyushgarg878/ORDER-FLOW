@@ -1,0 +1,11 @@
+# 047. WhatsApp webhooks: one app-level URL, shop found by phone_number_id, body signature verified
+Status: Proposed · Date: 2026-12-26 · Amends [027](027-channel-adapter-pattern.md) · Builds on [009](009-webhook-ingestion-and-idempotency.md)
+## Context
+Telegram calls a per-bot webhook and echoes a per-bot secret header, so core hashes the secret to find the bot (`ChannelAdapter::webhook_secret`). WhatsApp sends every shop's events to one callback URL configured on our Meta app, signs the body with `X-Hub-Signature-256` (HMAC-SHA256 with our app secret), and names the shop only inside the payload (`metadata.phone_number_id`). The URL is first verified with a GET handshake (`hub.mode`, `hub.verify_token`, `hub.challenge`).
+## Options
+1. Force the Telegram shape: a per-shop callback URL via Meta's webhook overrides. Extra per-shop API calls and state, and the signature is still the app secret.
+2. Generalize the trait: `verify(headers, body)` replaces `webhook_secret`, and adapters return a routing key that core uses to find the bot.
+## Decision
+Option 2. `POST /webhooks/whatsapp` verifies the HMAC over the raw body with the app secret (constant time) before parsing. Adapter splits one body into messages (a body can hold several entries and changes); each carries its `phone_number_id` as routing key, and core looks up `bot_channels(channel='whatsapp', external_id=phone_number_id)`. Unknown number: 200 and drop (never 4xx, which makes Meta retry and eventually disable the webhook). `GET /webhooks/whatsapp` answers the handshake from `WHATSAPP_VERIFY_TOKEN`. Status webhooks (sent, delivered, read, failed) are parsed too, because failures and billing category arrive there; they update delivery state and are not sent to n8n. `event_id` is the WhatsApp message id (`wamid`), so the inbox dedupe of ADR 009 works unchanged.
+## Reason and trade-offs
+The change is exactly the one ADR 027 anticipated, and Telegram keeps working by implementing the new method on top of its secret header. The app secret is a single high-value secret (rotated through the same env mechanism as ADR 040). Delivery is at-least-once and Meta retries for days, so the 200-fast inbox path of ADR 028 matters even more here.

@@ -59,3 +59,8 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [043](043-temporary-open-signin-dev-only.md) | Temporary open sign-in on the dev site (accepted risk, expiry) | Accepted (temporary) |
 | [044](044-n8n-workflow-import-via-server-ops.md) | Import and activate n8n workflows with a server-ops task | Accepted |
 | [045](045-friendly-api-errors-and-telegram-retry.md) | Friendly API errors in the UI and one retry on Telegram calls | Accepted |
+| [046](046-whatsapp-cloud-api-embedded-signup.md) | WhatsApp via official Cloud API and Embedded Signup per shop | Proposed |
+| [047](047-whatsapp-webhook-routing-and-verification.md) | WhatsApp webhooks: one URL, route by phone_number_id, verify body signature | Proposed |
+| [048](048-whatsapp-token-storage-and-link-state.md) | WhatsApp credentials in bot_channels, encrypted business token | Proposed |
+| [049](049-whatsapp-cost-and-24h-window.md) | WhatsApp cost model and 24h window handling | Proposed |
+| [050](050-whatsapp-rollout-and-meta-requirements.md) | WhatsApp rollout: test number, sandbox, then Tech Provider and App Review | Proposed |

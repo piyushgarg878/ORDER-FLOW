@@ -78,3 +78,4 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [070](070-failure-modes-fallback-and-cost-limits.md) | Failure modes, fallback and cost limits | Accepted |
 | [071](071-parse-storage-metadata-and-retention.md) | Every parse is stored with metadata; raw text kept 90 days | Accepted |
 | [072](072-openrouter-as-model-provider.md) | OpenRouter as the model provider | Accepted |
+| [073](073-intake-parses-review-api-and-live-eval.md) | Review API for parses and a live evaluation task | Accepted |

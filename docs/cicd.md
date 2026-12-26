@@ -116,9 +116,11 @@ Actions > Server ops > Run workflow, pick `dev` and a task (ADR 041). All run th
 |---|---|
 | `status` | Read-only: containers, tunnel service, local and public health codes, tunnel hostnames, memory/disk, last deploys |
 | `tunnel-route` | Adds `api.eightbytes.space` to `cloudflared/config.yml` (validated), creates the DNS route, restarts the tunnel |
+| `n8n-import` | Imports `backend/n8n/echo-workflow.json` into n8n (fixed id, so re-runs update it), activates it, restarts n8n and probes the webhook path (ADR 044) |
+| `n8n-status` | Read-only: lists n8n workflows and probes `/webhook/orderflow-inbound` (404 = inactive) |
 | `n8n-env` | Adds `ORDERFLOW_HMAC_SECRET`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, `NODE_FUNCTION_ALLOW_BUILTIN=crypto` to the n8n service in `docker-compose.yml`, validates, restarts n8n (needs `ORDERFLOW_HMAC_SECRET` in `.env`; run Configure server env first) |
 
-Changelog lines for the server README (use the date of the run): `tunnel-route`: "Published api.eightbytes.space (tunnel -> localhost:8080) via the Server ops workflow"; `n8n-env`: "n8n now receives ORDERFLOW_HMAC_SECRET, N8N_BLOCK_ENV_ACCESS_IN_NODE=false, NODE_FUNCTION_ALLOW_BUILTIN=crypto".
+Changelog lines for the server README (use the date of the run): `tunnel-route`: "Published api.eightbytes.space (tunnel -> localhost:8080) via the Server ops workflow"; `n8n-import`: "Imported and activated the ORDER-FLOW echo workflow in n8n via the Server ops workflow (ADR 044)"; `n8n-env`: "n8n now receives ORDERFLOW_HMAC_SECRET, N8N_BLOCK_ENV_ACCESS_IN_NODE=false, NODE_FUNCTION_ALLOW_BUILTIN=crypto".
 
 ### Frontend on the box
 Both services follow the same path: CI copies `frontend/docker-compose.yml` to `/opt/order-flow/frontend/`, the script pulls `order-flow-frontend:<sha>`, starts it on `127.0.0.1:3000` (the tunnel already points `agentflow.eightbytes.space` there), waits for `/` to answer, and rolls back on failure. Run `Server ops > retire-old-frontend` once so the old on-box-build `frontend` service in `/opt/order-flow/docker-compose.yml` cannot start by accident (it would fight for port 3000). To redeploy or roll back one service: Actions > Deploy > Run workflow, pick the SHA and `service`.

@@ -16,7 +16,7 @@ on:
       task:
         description: What to run
         type: choice
-        options: [status, tunnel-route, n8n-env, retire-old-frontend, backend-logs, login-probe, frontend-mode]
+        options: [status, tunnel-route, n8n-env, retire-old-frontend, backend-logs, login-probe, frontend-mode, n8n-import, n8n-status]
         default: status
 
 permissions:
@@ -60,7 +60,7 @@ jobs:
           TASK: ${{ inputs.task }}
         run: |
           set -euo pipefail
-          BUNDLE="$(tar -czf - deploy/server-ops.sh | base64 -w0)"
+          BUNDLE="$(tar -czf - deploy/server-ops.sh backend/n8n/echo-workflow.json | base64 -w0)"
           jq -n --arg b "$BUNDLE" --arg t "$TASK" '{
             commands: ["set -e", "d=$(mktemp -d)", "echo \($b) | base64 -d | tar -xzf - -C $d",
                        "bash $d/deploy/server-ops.sh \($t); rc=$?; rm -rf $d; exit $rc"],

@@ -35,6 +35,22 @@ export interface LinkSession {
   expiresAt: string;
 }
 
+export interface WebSettings {
+  allowedOrigins: string[];
+  title: string;
+  greeting: string;
+  /** "#rrggbb" or empty for the default colour. */
+  color: string;
+}
+
+/** Web chat channel of a bot (ADR 052, 053). */
+export interface WebChannel {
+  publicKey: string;
+  chatUrl: string;
+  embedSnippet: string;
+  settings: WebSettings;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -54,4 +70,9 @@ export interface ApiClient {
   startTelegramLink(botId: string): Promise<LinkSession>;
   /** Fallback: user pastes a BotFather token (ADR 021). */
   linkTelegramWithToken(botId: string, token: string): Promise<Bot>;
+  /** Null when web chat is not set up for this bot yet (404). */
+  getWebChannel(botId: string): Promise<WebChannel | null>;
+  createWebChannel(botId: string, settings: WebSettings): Promise<WebChannel>;
+  updateWebChannel(botId: string, settings: WebSettings): Promise<WebChannel>;
+  rotateWebKey(botId: string): Promise<WebChannel>;
 }

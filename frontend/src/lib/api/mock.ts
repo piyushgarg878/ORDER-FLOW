@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, Bot, BotType, LinkStep, User } from "./types";
+import { ApiClient, ApiError, Bot, BotType, LinkStep, User, WebChannel, WebSettings } from "./types";
 
 // In-memory/localStorage mock so the UI runs without the backend. Never used in
 // production: no real auth happens here.
@@ -8,6 +8,7 @@ const KEY = "orderflow.mock.v1";
 interface Store {
   user: User | null;
   bots: (Bot & { linkStartedAt?: number })[];
+  web?: Record<string, WebChannel>;
 }
 
 const BOT_TYPES: BotType[] = [
@@ -54,6 +55,21 @@ function withProgress(b: Store["bots"][number]): Bot {
     return { ...b, status: "active", linkStep: "live", telegramUsername: `${b.name.toLowerCase().replace(/\W+/g, "_")}_bot` };
   }
   return { ...b, linkStep: step };
+}
+
+function mockWeb(key: string, settings: WebSettings): WebChannel {
+  const base = "https://api.example.com";
+  return {
+    publicKey: key,
+    chatUrl: `${base}/web/v1/${key}/chat`,
+    embedSnippet: `<script src="${base}/web/v1/widget.js" data-key="${key}" async></script>`,
+    settings,
+  };
+}
+function webOrThrow(s: Store, id: string) {
+  const w = s.web?.[id];
+  if (!w) throw new ApiError(404, "Web chat is not set up for this bot");
+  return w;
 }
 
 export const mockClient: ApiClient = {
@@ -115,5 +131,30 @@ export const mockClient: ApiClient = {
     b.linkStep = "live";
     save(s);
     return delay(b);
+  },
+  async getWebChannel(id) {
+    return delay(load().web?.[id] ?? null);
+  },
+  async createWebChannel(id, settings) {
+    const s = load();
+    s.web = { ...s.web, [id]: mockWeb(`wk_${Math.random().toString(36).slice(2, 26)}`, settings) };
+    const b = s.bots.find((x) => x.id === id);
+    if (b && b.status === "draft") b.status = "active"; // the real backend activates a bot once a channel is linked
+    save(s);
+    return delay(s.web[id]);
+  },
+  async updateWebChannel(id, settings) {
+    const s = load();
+    const w = webOrThrow(s, id);
+    s.web![id] = mockWeb(w.publicKey, settings);
+    save(s);
+    return delay(s.web![id]);
+  },
+  async rotateWebKey(id) {
+    const s = load();
+    const w = webOrThrow(s, id);
+    s.web![id] = mockWeb(`wk_${Math.random().toString(36).slice(2, 26)}`, w.settings);
+    save(s);
+    return delay(s.web![id]);
   },
 };

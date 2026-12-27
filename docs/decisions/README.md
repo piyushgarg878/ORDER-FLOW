@@ -82,3 +82,10 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [074](074-manual-server-power-workflow.md) | Manual start/stop workflow for the dev server | Accepted |
 | [075](075-ambiguity-guard-in-code-and-unit-reply.md) | Ambiguous items decided in code; wrong unit gets the catalog unit | Accepted |
 | [076](076-dashboard-orders-catalog-pairing-screens.md) | Dashboard orders, catalog and pairing screens; read-only orders API | Accepted |
+| [077](077-payment-detection-staged-per-shop-gateway.md) | Payment detection: per-shop gateway, two stages | Proposed |
+| [078](078-order-and-payment-state-machine.md) | Order state machine with payment | Proposed |
+| [079](079-payments-table-and-amounts.md) | Payments table, paise, partial/duplicate/late | Proposed |
+| [080](080-payment-webhook-security-and-reconciliation.md) | Payment webhook security and reconciliation | Proposed |
+| [081](081-receipts.md) | Receipts from frozen order data | Proposed |
+| [082](082-qr-delivery-and-expiry-per-channel.md) | QR/link delivery and expiry per channel | Proposed |
+| [083](083-shop-gateway-credentials-handling.md) | Shop gateway credentials: secure path only | Proposed |

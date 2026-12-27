@@ -28,9 +28,15 @@ function menuText(ctx) {
   return 'Welcome to ' + ctx.shop + '! Send your order like "2 atta, 1 doodh".\n\nAvailable:\n' + rows.join('\n') + more;
 }
 
+const UNIT_WORD = { l: 'litre', ml: 'ml', kg: 'kg', g: 'gram', pc: 'piece', packet: 'packet', dozen: 'dozen' };
+
 function problemText(p) {
   if (p.reason === 'ambiguous') return '"' + p.text + '" matches more than one item (' + p.options.join(', ') + ')';
-  if (p.reason === 'unit') return '"' + p.text + '": this item is sold by ' + p.options[0].replace(/^.*\((.*)\)$/, '$1');
+  if (p.reason === 'unit') {
+    const m = /^(.*) \((.*)\)$/.exec(p.options[0]) || [null, p.options[0], ''];
+    const word = UNIT_WORD[m[2]] || m[2];
+    return '"' + p.text + '": ' + m[1] + ' is sold per ' + word + ', not in the unit you asked. Please ask in ' + word + ', for example "2 ' + m[2] + ' ' + m[1] + '"';
+  }
   if (p.reason === 'quantity') return '"' + p.text + '": quantity looks wrong';
   if (p.reason === 'no_name') return '"' + p.text + '": which item?';
   return '"' + p.text + '" is not on the list';

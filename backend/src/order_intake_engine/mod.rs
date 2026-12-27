@@ -250,6 +250,7 @@ fn build_prompt(rows: &[CatalogRow], text: &str) -> (String, HashMap<String, Cat
             CatalogEntry {
                 id: *id,
                 name: name.clone(),
+                aliases: aliases.clone(),
                 unit: unit.clone(),
             },
         );

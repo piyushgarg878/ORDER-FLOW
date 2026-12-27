@@ -80,3 +80,5 @@ Status: Proposed | Accepted | Superseded by NNN · Date: YYYY-MM-DD
 | [072](072-openrouter-as-model-provider.md) | OpenRouter as the model provider | Accepted |
 | [073](073-intake-parses-review-api-and-live-eval.md) | Review API for parses and a live evaluation task | Accepted |
 | [074](074-manual-server-power-workflow.md) | Manual start/stop workflow for the dev server | Accepted |
+| [075](075-ambiguity-guard-in-code-and-unit-reply.md) | Ambiguous items decided in code; wrong unit gets the catalog unit | Accepted |
+| [076](076-dashboard-orders-catalog-pairing-screens.md) | Dashboard orders, catalog and pairing screens; read-only orders API | Accepted |

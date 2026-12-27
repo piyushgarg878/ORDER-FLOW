@@ -28,3 +28,6 @@ Copy `.env.example` to `.env.local`, set `NEXT_PUBLIC_API_MODE=http` and `BACKEN
 ## Design
 
 Ink green and saffron on warm paper, English and Hindi, light and dark. Tokens are CSS variables in `src/app/globals.css`; copy is in `src/lib/i18n.ts`; language and theme toggles live in `src/components/Prefs.tsx`. Decisions: `docs/decisions/0001-product-name-order-flow.md` and `0002-frontend-design-system.md`.
+
+## Shop screens
+The bot page has tabs Overview, Orders, Catalog, Telegram and Web chat. Orders shows the shop's orders (filter by status, refresh every 15 s) with the owner pairing card on top; Catalog manages products and prices. Both work against the mock client and the real API. See ADR 076.

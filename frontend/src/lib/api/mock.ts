@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, Bot, BotType, LinkStep, User, WebChannel, WebSettings } from "./types";
+import { ApiClient, ApiError, Bot, BotType, LinkStep, Order, OwnerChat, Product, User, WebChannel, WebSettings } from "./types";
 
 // In-memory/localStorage mock so the UI runs without the backend. Never used in
 // production: no real auth happens here.
@@ -9,6 +9,9 @@ interface Store {
   user: User | null;
   bots: (Bot & { linkStartedAt?: number })[];
   web?: Record<string, WebChannel>;
+  products?: Record<string, Product[]>;
+  owners?: Record<string, OwnerChat[]>;
+  orders?: Record<string, Order[]>;
 }
 
 const BOT_TYPES: BotType[] = [
@@ -149,6 +152,39 @@ export const mockClient: ApiClient = {
     s.web![id] = mockWeb(w.publicKey, settings);
     save(s);
     return delay(s.web![id]);
+  },
+  async listProducts(id) {
+    return delay(load().products?.[id] ?? []);
+  },
+  async createProduct(id, p) {
+    const s = load();
+    const list = (s.products ??= {})[id] ??= [];
+    if (list.some((x) => x.name.toLowerCase() === p.name.toLowerCase())) throw new ApiError(409, "A product with that name already exists");
+    const prod: Product = { id: `p_${Date.now()}`, ...p, active: true };
+    list.push(prod);
+    save(s);
+    return delay(prod);
+  },
+  async updateProduct(id, pid, patch) {
+    const s = load();
+    const prod = s.products?.[id]?.find((x) => x.id === pid);
+    if (!prod) throw new ApiError(404, "Product not found");
+    Object.assign(prod, patch);
+    save(s);
+    return delay(prod);
+  },
+  async createOwnerCode() {
+    return delay({ code: "K7M2QX4P", expiresInMinutes: 15 });
+  },
+  async listOwners(id) {
+    return delay(load().owners?.[id] ?? []);
+  },
+  async listOrders(id, q) {
+    const all = (load().orders?.[id] ?? []).slice().sort((a, b) => b.number - a.number);
+    const counts = { pending_owner: 0, confirmed: 0, rejected: 0 };
+    for (const o of all) counts[o.status]++;
+    const rows = all.filter((o) => (!q?.status || o.status === q.status) && (!q?.before || o.number < q.before));
+    return delay({ orders: rows.slice(0, 30), hasMore: rows.length > 30, counts });
   },
   async rotateWebKey(id) {
     const s = load();

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icons";
 import { usePrefs } from "@/components/Prefs";
+import { CatalogPanel } from "@/components/CatalogPanel";
+import { OrdersPanel } from "@/components/OrdersPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TelegramPanel } from "@/components/TelegramPanel";
 import { WebChatPanel } from "@/components/WebChatPanel";
@@ -11,7 +13,7 @@ import { ErrorState, Skeleton, Tabs } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import type { Bot } from "@/lib/api/types";
 
-type Tab = "overview" | "telegram" | "web";
+type Tab = "overview" | "orders" | "catalog" | "telegram" | "web";
 
 // Bot detail: Overview, Telegram and Web chat tabs (ADR 057). Polls every 2 s while linking (ADR 023).
 export default function BotPage({ params }: { params: Promise<{ id: string }> }) {
@@ -27,7 +29,7 @@ export default function BotPage({ params }: { params: Promise<{ id: string }> })
   useEffect(() => { refresh(); loadWeb(); }, [refresh, loadWeb]);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("tab");
-    if (q === "telegram" || q === "web") setTab(q);
+    if (q === "telegram" || q === "web" || q === "orders" || q === "catalog") setTab(q);
   }, []);
   useEffect(() => {
     if (bot?.status !== "linking") return;
@@ -64,7 +66,7 @@ export default function BotPage({ params }: { params: Promise<{ id: string }> })
         <StatusBadge status={bot.status} />
       </div>
 
-      <Tabs label={t("tabsAria")} value={tab} onChange={setTab} tabs={[{ key: "overview", label: t("tabOverview") }, { key: "telegram", label: t("tabTelegram") }, { key: "web", label: t("tabWeb") }]} />
+      <Tabs label={t("tabsAria")} value={tab} onChange={setTab} tabs={[{ key: "overview", label: t("tabOverview") }, { key: "orders", label: t("tabOrders") }, { key: "catalog", label: t("tabCatalog") }, { key: "telegram", label: t("tabTelegram") }, { key: "web", label: t("tabWeb") }]} />
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="pt-1">
         {tab === "overview" && (
@@ -88,6 +90,8 @@ export default function BotPage({ params }: { params: Promise<{ id: string }> })
             </div>
           </div>
         )}
+        {tab === "orders" && <OrdersPanel botId={bot.id} />}
+        {tab === "catalog" && <CatalogPanel botId={bot.id} />}
         {tab === "telegram" && <TelegramPanel bot={bot} onBot={setBot} refresh={refresh} />}
         {tab === "web" && <WebChatPanel botId={bot.id} botName={bot.name} onEnabled={() => { setWebOn(true); refresh(); }} />}
       </div>

@@ -310,4 +310,55 @@ async fn orders_catalog_pairing_and_decisions() {
     )
     .await;
     assert_eq!(s, 400);
+
+    // --- dashboard reads: orders list and owners, account-scoped (ADR 076)
+    let get = |cookie: String, path: String| {
+        let (c, base) = (c.clone(), base.clone());
+        async move {
+            let r = c
+                .get(format!("{base}{path}"))
+                .header("cookie", cookie)
+                .send()
+                .await
+                .unwrap();
+            let s = r.status().as_u16();
+            (s, r.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let (s, l) = get(ca.clone(), format!("/bots/{bot_a}/orders")).await;
+    assert_eq!(s, 200);
+    let nums: Vec<i64> = l["orders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["number"].as_i64().unwrap())
+        .collect();
+    assert_eq!(nums, [2, 1], "newest first");
+    assert_eq!(l["hasMore"], false);
+    assert_eq!(l["counts"]["confirmed"], 1);
+    assert_eq!(l["counts"]["pending_owner"], 1);
+    assert_eq!(l["orders"][1]["totalMinor"], 11250);
+    assert_eq!(l["orders"][1]["items"][0]["name"], "Atta");
+    assert!(
+        l["orders"][0].get("conversationId").is_none(),
+        "no customer chat ids in the dashboard"
+    );
+    let (_, p) = get(ca.clone(), format!("/bots/{bot_a}/orders?limit=1")).await;
+    assert_eq!(p["orders"].as_array().unwrap().len(), 1);
+    assert_eq!(p["hasMore"], true);
+    let (_, p2) = get(ca.clone(), format!("/bots/{bot_a}/orders?limit=1&before=2")).await;
+    assert_eq!(p2["orders"][0]["number"], 1);
+    assert_eq!(p2["hasMore"], false);
+    let (_, f) = get(ca.clone(), format!("/bots/{bot_a}/orders?status=confirmed")).await;
+    assert_eq!(f["orders"].as_array().unwrap().len(), 1);
+    let (s, _) = get(ca.clone(), format!("/bots/{bot_a}/orders?status=bogus")).await;
+    assert_eq!(s, 400);
+    let (s, _) = get(cb.clone(), format!("/bots/{bot_a}/orders")).await;
+    assert_eq!(s, 404, "another account cannot read the orders");
+    let (s, ow) = get(ca.clone(), format!("/bots/{bot_a}/owners")).await;
+    assert_eq!(s, 200);
+    assert_eq!(ow.as_array().unwrap().len(), 1);
+    assert_eq!(ow[0]["channel"], "telegram");
+    let (s, _) = get(cb.clone(), format!("/bots/{bot_a}/owners")).await;
+    assert_eq!(s, 404);
 }

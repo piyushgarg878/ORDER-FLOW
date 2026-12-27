@@ -5,6 +5,7 @@ mod health;
 mod intake_route;
 mod internal;
 mod orders;
+mod orders_admin;
 mod web;
 mod web_admin;
 mod webhooks;
@@ -49,6 +50,8 @@ pub fn router(state: AppState) -> Router {
             axum::routing::patch(catalog::patch),
         )
         .route("/bots/{id}/owner-code", post(catalog::owner_code))
+        .route("/bots/{id}/owners", get(orders_admin::list_owners))
+        .route("/bots/{id}/orders", get(orders_admin::list_orders))
         .route("/bots/{id}/intake-parses", get(intake_route::list))
         .merge(web::router())
         .route("/webhooks/{channel}", post(webhooks::inbound))

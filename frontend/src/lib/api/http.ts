@@ -46,4 +46,16 @@ export const httpClient: ApiClient = {
   createWebChannel: (id, settings) => call("POST", `/bots/${id}/web`, settings),
   updateWebChannel: (id, settings) => call("PATCH", `/bots/${id}/web`, settings),
   rotateWebKey: (id) => call("POST", `/bots/${id}/web/rotate-key`),
+  listProducts: (id) => call("GET", `/bots/${id}/products`),
+  createProduct: (id, p) => call("POST", `/bots/${id}/products`, p),
+  updateProduct: (id, pid, patch) => call("PATCH", `/bots/${id}/products/${pid}`, patch),
+  createOwnerCode: (id) => call("POST", `/bots/${id}/owner-code`),
+  listOwners: (id) => call("GET", `/bots/${id}/owners`),
+  listOrders: (id, q) => {
+    const qs = new URLSearchParams();
+    if (q?.status) qs.set("status", q.status);
+    if (q?.before) qs.set("before", String(q.before));
+    const s = qs.toString();
+    return call("GET", `/bots/${id}/orders${s ? `?${s}` : ""}`);
+  },
 };

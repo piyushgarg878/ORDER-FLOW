@@ -151,3 +151,17 @@ test('ORDER-INTAKE-ENGINE failing (route down) degrades to the rule-based parser
   assert.match(r.reply.text, /Order #12 received/);
   assert.equal(f.calls.find((c) => c[0] === 'createOrder')[1].intake_parse_id, null);
 });
+
+test('wrong unit: reply offers the catalog unit (ADR 075)', async () => {
+  const f = fake({ intakeResult: { status: 'unclear', reason: 'problems', parse_id: 'p1', lines: [], problems: [{ text: '2 kg milk', reason: 'unit', options: ['Doodh (packet)'] }] } });
+  const r = await handle(env('2 kg milk'), f.api);
+  assert.ok(!f.calls.some((c) => c[0] === 'createOrder'));
+  assert.match(r.reply.text, /Doodh is sold per packet/);
+  assert.match(r.reply.text, /"2 packet Doodh"/);
+});
+
+test('ambiguous item from the engine asks which one', async () => {
+  const f = fake({ intakeResult: { status: 'unclear', reason: 'problems', parse_id: 'p1', lines: [], problems: [{ text: '2 soap', reason: 'ambiguous', options: ['Dove Soap', 'Lux Soap'] }] } });
+  const r = await handle(env('2 soap'), f.api);
+  assert.match(r.reply.text, /more than one item \(Dove Soap, Lux Soap\)/);
+});

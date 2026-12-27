@@ -68,7 +68,56 @@ pub struct Problem {
 pub struct CatalogEntry {
     pub id: Uuid,
     pub name: String,
+    pub aliases: Vec<String>,
     pub unit: String,
+}
+
+/// Words of a customer phrase or product name, lowercase, without numbers and unit words.
+fn name_words(s: &str) -> Vec<String> {
+    s.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| {
+            !w.is_empty() && !w.chars().all(|c| c.is_ascii_digit()) && units::canon(w).is_none()
+        })
+        .map(String::from)
+        .collect()
+}
+
+/// Names of catalog products that the customer's words fit equally well, when there is more than
+/// one and none is named exactly ("soap" with Dove Soap and Lux Soap). The model is told to return
+/// null for such items but its output is untrusted, so code decides (ADR 075).
+fn ambiguous_options(text: &str, catalog: &HashMap<String, CatalogEntry>) -> Option<Vec<String>> {
+    let want = name_words(text);
+    if want.is_empty() {
+        return None;
+    }
+    let mut fits: Vec<&CatalogEntry> = Vec::new();
+    for e in catalog.values() {
+        let mut names = vec![e.name.as_str()];
+        names.extend(e.aliases.iter().map(String::as_str));
+        let mut best = 0; // 2 = exact, 1 = contains all the customer's words
+        for n in names {
+            let have = name_words(n);
+            if have.is_empty() {
+                continue;
+            }
+            if have.len() == want.len() && want.iter().all(|w| have.contains(w)) {
+                best = 2;
+            } else if best == 0 && want.iter().all(|w| have.contains(w)) {
+                best = 1;
+            }
+        }
+        match best {
+            2 => return None, // named exactly: not ambiguous
+            1 => fits.push(e),
+            _ => {}
+        }
+    }
+    if fits.len() < 2 {
+        return None;
+    }
+    fits.sort_by(|a, b| a.name.cmp(&b.name));
+    Some(fits.iter().map(|e| e.name.clone()).collect())
 }
 
 pub struct Mapped {
@@ -116,10 +165,19 @@ pub fn map_output(raw: Value, catalog: &HashMap<String, CatalogEntry>) -> Result
             continue;
         }
         let Some(entry) = it.product.as_deref().and_then(|k| catalog.get(k)) else {
-            problems.push(prob("unknown", None));
+            // Null is what the model returns when two products fit: ask which one.
+            match ambiguous_options(&text, catalog) {
+                Some(options) => problems.push(prob("ambiguous", Some(options))),
+                None => problems.push(prob("unknown", None)),
+            }
             items.push(it);
             continue;
         };
+        if let Some(options) = ambiguous_options(&text, catalog) {
+            problems.push(prob("ambiguous", Some(options)));
+            items.push(it);
+            continue;
+        }
         let Some(q) = units::convert(it.quantity, it.unit.as_deref(), &entry.unit) else {
             problems.push(prob(
                 "unit",
@@ -168,6 +226,7 @@ mod tests {
             CatalogEntry {
                 id: Uuid::from_u128(1),
                 name: "Atta".into(),
+                aliases: vec![],
                 unit: "kg".into(),
             },
         );
@@ -176,6 +235,7 @@ mod tests {
             CatalogEntry {
                 id: Uuid::from_u128(2),
                 name: "Doodh".into(),
+                aliases: vec![],
                 unit: "packet".into(),
             },
         );
@@ -213,6 +273,40 @@ mod tests {
             ["unknown", "unit", "quantity", "quantity", "unknown"]
         );
         assert_eq!(r.confidence, 0.0);
+    }
+
+    #[test]
+    fn ambiguous_item_asks_instead_of_ordering_both() {
+        let mut c = cat();
+        for (k, n, id) in [("p3", "Dove Soap", 3u128), ("p4", "Lux Soap", 4)] {
+            c.insert(
+                k.into(),
+                CatalogEntry {
+                    id: Uuid::from_u128(id),
+                    name: n.into(),
+                    aliases: vec![],
+                    unit: "pc".into(),
+                },
+            );
+        }
+        // The model picked one product for "soap" and also another one: neither is trusted.
+        let r = map_output(
+            json!({"items": [
+            {"text": "2 soap", "product": "p3", "quantity": 2, "unit": null},
+            {"text": "2 soap", "product": "p4", "quantity": 2, "unit": null},
+            {"text": "1 dove soap", "product": "p3", "quantity": 1, "unit": null},
+            {"text": "soap", "product": null, "quantity": 1, "unit": null}]}),
+            &c,
+        )
+        .unwrap();
+        assert_eq!(r.lines.len(), 1);
+        assert_eq!(r.problems.len(), 3);
+        assert_eq!(r.problems[2].reason, "ambiguous");
+        assert_eq!(r.problems[0].reason, "ambiguous");
+        assert_eq!(
+            r.problems[0].options.as_deref(),
+            Some(&["Dove Soap".to_string(), "Lux Soap".to_string()][..])
+        );
     }
 
     #[test]

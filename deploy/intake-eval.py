@@ -77,6 +77,7 @@ for cat, text in MESSAGES:
         if outs:
             reply = outs[0]["text"]; break
     rows.append((cat, text, reply))
+    print(f"sent [{cat}] {text[:40]!r} -> {'reply' if reply else 'NO REPLY in 60s'}", flush=True)
     time.sleep(4.5)  # stay under the per-session rate limit (15 a minute)
 
 _, parses, _ = call("GET", f"/bots/{bid}/intake-parses?limit=100", None, cookie)

@@ -209,7 +209,7 @@ except Exception: print("")')"
   echo "ORDER SMOKE OK (test shop id $BOT, safe to ignore)"
 }
 
-task_intake_eval() { python3 "$ROOT/deploy/intake-eval.py"; }
+task_intake_eval() { python3 -u "$ROOT/deploy/intake-eval.py"; }
 
 case "$TASK" in
   status) task_status ;;
